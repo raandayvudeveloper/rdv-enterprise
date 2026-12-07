@@ -28,6 +28,8 @@ const pct=n=>(n/100).toFixed(2).replace(/\.00$/,'')+'%';
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const manilaTime=iso=>iso?new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date(iso)):'—';
 const elapsedMin=iso=>iso?Math.max(0,Math.floor((Date.now()-Date.parse(iso))/60000)):0;
+const getReceiptTagline=()=>{try{return localStorage.getItem('rdv_receipt_tagline')||'';}catch{return '';}};
+const setReceiptTagline=v=>{const s=String(v||'').trim().slice(0,32);try{if(!s)localStorage.removeItem('rdv_receipt_tagline');else localStorage.setItem('rdv_receipt_tagline',s);}catch{}return s;};
 
 async function api(path,data){
   const headers={};
@@ -38,7 +40,7 @@ async function api(path,data){
   try{
     r=await fetch(apiUrl(path),{method:data===undefined?'GET':'POST',credentials:'include',...(Object.keys(headers).length?{headers}:{}),...(data===undefined?{}:{body:JSON.stringify(data)})});
   }catch(err){
-    if(getApiBase())throw Error(`Cannot reach ${getApiBase()} — verify both devices are on the same Wi-Fi and the PC LAN server is running.`);
+    if(getApiBase())throw Object.assign(Error(`Cannot reach ${getApiBase()} — verify both devices are on the same Wi-Fi and the PC LAN server is running.`),{isNetworkError:true});
     throw err;
   }
   const raw=await r.text();
@@ -101,7 +103,7 @@ function login(){
   const offlineBtn=cachedTerm?`<div class="panel my-8"><b>Offline POS Available</b><p class="muted my-6">Cached catalog: ${esc(cachedTerm.branchName)} (${esc(cachedTerm.snapshotId||'')}) · Queued sales: ${getOffQueue(cachedTerm.branchId).length} · Queued logs: ${getOffLogs(cachedTerm.branchId).length}</p><button type="button" id="boot-offline-pos">Continue in Offline POS Mode</button></div>`:'';
   const isNative=Boolean(window.Capacitor?.isNativePlatform?.());
   const serverCfgBox=`<details class="my-8"${isNative&&!getApiBase()?' open':''}><summary id="api-base-summary">Tablet / Staging Server URL (${esc(getApiBase()||'Same-origin')})</summary><form id="api-base-form" class="my-6"><label>Server Base URL (blank = same origin)<input id="api-base-input" type="text" inputmode="url" value="${esc(getApiBase())}" placeholder="https://staging.example.com or http://192.168.1.50:3000"></label><div class="row"><button type="submit" id="api-base-test">Save & Test Connection</button><button type="button" id="api-base-reset">Reset to Same-Origin</button></div><p id="api-base-msg" class="muted my-6"></p></form></details>`;
-  app.innerHTML=`<div class="login panel"><div class="brand"><div class="logo">rdv.</div><div><b>raan·day·vu</b><br><small>Enterprise System · 1.0 Local RC · b5</small></div></div><h1>Sign in</h1><p class="muted">Local development accounts. No production data.</p><form id="login"><label>Demo account<select name="account">${['admin','admin2','marketing','gm','manager','cashier','kitchen','commissary','logistics','finance','hr','realestate','capital','employee','investor','customer'].map(x=>`<option>${x}</option>`).join('')}</select></label><label>Password<input name="password" type="password" required value="RDV-demo-only"></label><button class="primary" type="submit">Sign in to workspace</button><p id="error" class="error"></p></form><div id="lan-apk-slot"></div>${offlineBtn}${serverCfgBox}<div class="note">Use different accounts to test module access. Branch manager, cashier and kitchen are assigned to Ozamiz Main only.</div></div>`;
+  app.innerHTML=`<div class="login panel"><div class="brand"><div class="logo">rdv.</div><div><b>raan·day·vu</b><br><small>Enterprise System · 1.0 Local RC · b6</small></div></div><h1>Sign in</h1><p class="muted">Local development accounts. No production data.</p><form id="login"><label>Demo account<select name="account">${['admin','admin2','marketing','gm','manager','cashier','kitchen','commissary','logistics','finance','hr','realestate','capital','employee','investor','customer'].map(x=>`<option>${x}</option>`).join('')}</select></label><label>Password<input name="password" type="password" required value="RDV-demo-only"></label><button class="primary" type="submit">Sign in to workspace</button><p id="error" class="error"></p></form><div id="lan-apk-slot"></div>${offlineBtn}${serverCfgBox}<div class="note">Use different accounts to test module access. Branch manager, cashier and kitchen are assigned to Ozamiz Main only.</div></div>`;
   api('config').then(cfg=>{
     const slot=document.querySelector('#lan-apk-slot');
     if(slot&&cfg?.lanDev&&cfg?.apkAvailable){
@@ -890,8 +892,12 @@ async function commissaryView(){
       const p=policyOf(i.id);
       return [i.name,i.unit,String(c),p?p.policy:'—'];
     });
-    body=`<div class="grid">${metric('Registered branches',bs.length,'Network coverage')}${metric('Urgent SKU lines',urgentCount,'Critical or negative stock')}${metric('Supply orders',supplyOrders.length,'Released centrally')}${metric('Pending evidence',pendingEvidence,'Waste & local PRs')}${metric('Open cases',compDash.openCasesCount,'Compliance review')}</div>
-    <div class="panel section"><h2>Central warehouse stock</h2>${table(['Stock item','Unit','Central on hand','Sourcing policy'],centralRows)}</div>
+    const recentOrders=supplyOrders.slice(0,6);
+    body=`<div class="grid">${metric('Central stock SKUs',stockItems.length,'Warehouse balance')}${metric('Supply orders',supplyOrders.length,'Released & completed')}${metric('Production batches',batches.length,'Preproduction ledger')}${metric('Open compliance cases',compDash.openCasesCount,`Urgent SKUs: ${urgentCount}`)}</div>
+    <div class="split mb-14">
+      <div class="panel"><h2>Central warehouse stock</h2>${table(['Stock item','Unit','Central on hand','Sourcing policy'],centralRows)}</div>
+      <div class="panel"><h2>Recent supply orders</h2><p class="muted">Latest branch replenishment releases (${supplyOrders.length} total).</p><div class="kv-list">${recentOrders.map(o=>`<div class="kv-row"><span>${esc(o.orderNumber)} · ${esc(branchName(o.branchId))}</span><b>${esc(peso(o.totalCentavos))} (${esc(o.status)})</b></div>`).join('')||'<p class="muted">No supply orders yet.</p>'}</div></div>
+    </div>
     <div class="panel section"><h2>Branch stock health</h2>${table(['Branch','Tracked SKUs','Critical / Negative','Low stock','Status'],healthRows)}</div>
     ${deptExpensePanel('commissary','Commissary',commExpenses,'dept-exp-form','dept-exp-msg')}`;
   }else if(commState.tab==='replenish'){
@@ -1108,9 +1114,13 @@ async function logisticsView(){
     const assignForm=releasedOrders.length&&availableVehicles.length
       ?`<form id="dsp-form"><div class="split"><label>Supply order<select name="supplyOrderId">${releasedOrders.map(o=>`<option value="${esc(o.id)}">${esc(o.orderNumber)} · ${esc(branchName(o.branchId))} (${esc(o.etaLabel)})</option>`).join('')}</select></label><label>Vehicle<select name="vehicleId">${availableVehicles.map(v=>`<option value="${esc(v.id)}">${esc(v.code)} · ${esc(v.type)} (${v.capacityKg} kg)</option>`).join('')}</select></label></div><div class="split"><label>Driver name<input name="driverName" required minlength="2" maxlength="60" value="${esc(availableVehicles[0].defaultDriver)}"></label><label>Helper name (optional)<input name="helperName" maxlength="60" placeholder="Helper 01"></label></div><label>ETA window<input name="etaWindow" required minlength="2" maxlength="40" value="Today 2:00 PM"></label><label>Dispatch notes / reason<textarea name="reason" required minlength="5" maxlength="500">Scheduled outbound delivery</textarea></label><button class="primary" type="submit">Assign vehicle & dispatch</button><p id="dsp-msg"></p></form>`
       :`<p class="muted">${releasedOrders.length?'No available trucks right now.':'No unassigned released supply orders waiting for dispatch.'}</p>`;
-    body=`<div class="grid">${metric('Awaiting dispatch',releasedOrders.length,'Released by Commissary')}${metric('Active deliveries',activeDispatches.length,'Assigned to arrived / POD')}${metric('Confirmed deliveries',dispatches.length-activeDispatches.length,'Branch receipt posted')}${metric('Available trucks',`${availableVehicles.length} of ${vehicles.length}`,'Ready for assignment')}${metric('Open disputes',openDisputes,'Pending Commissary resolution')}</div>
-    <div class="panel section"><h2>Incoming released supply orders</h2>${table(['Order #','Destination','Manifest','Goods ₱','Billing','Requested ETA','Released'],soRows,{wrapCols:[2]})}</div>
-    <div class="panel section"><h2>Assign vehicle & create dispatch</h2>${assignForm}</div>`;
+    const branchDelivCounts=bs.map(b=>[b.name,dispatches.filter(d=>d.branchId===b.id).length]);
+    body=`<div class="grid">${metric('Fleet vehicles',`${availableVehicles.length} / ${vehicles.length}`,'Available vs total fleet')}${metric('Completed deliveries',dispatches.length-activeDispatches.length,'Branch receipt confirmed')}${metric('Active dispatches',activeDispatches.length,`Awaiting dispatch: ${releasedOrders.length}`)}${metric('Matched billing docs',bills.length,`Open disputes: ${openDisputes}`)}</div>
+    <div class="split mb-14">
+      <div class="panel"><h2>Assign vehicle & create dispatch</h2>${assignForm}</div>
+      <div class="panel"><h2>Deliveries by branch</h2><p class="muted">Cumulative replenishment trips (${dispatches.length} total).</p><div class="kv-list">${branchDelivCounts.map(([nm,cnt])=>`<div class="kv-row"><span>${esc(nm)}</span><b>${cnt} trips</b></div>`).join('')}</div></div>
+    </div>
+    <div class="panel section"><h2>Incoming released supply orders</h2>${table(['Order #','Destination','Manifest','Goods ₱','Billing','Requested ETA','Released'],soRows,{wrapCols:[2]})}</div>`;
   }else if(logState.tab==='deliveries'){
     const rows=dispatches.map(d=>{
       let act='—';
@@ -1783,13 +1793,25 @@ async function hrView(){
       const p=cfg.hrPolicies.find(x=>x.entityId===e.id);
       return [e.name,p?.payrollMode||'central',p?.headOfficeSharing||'full',p?.cameraPolicy?.required?'Photo required (no face rec.)':'Optional',p?.statutoryStatus||'illustrative-not-configured',p?.updatedBy||'seed'];
     });
+    const branchStaffRows=cfg.branches.map(b=>{
+      const cnt=emps.filter(e=>e.workplaceType==='branch'&&e.workplaceId===b.id).length;
+      return [b.name,'Branch (principal)',String(cnt)];
+    });
+    const centralStaffRows=cfg.entities.filter(e=>e.id!=='principal').map(e=>{
+      const cnt=emps.filter(x=>x.workplaceType==='entity'&&x.workplaceId===e.id).length;
+      return [e.name,'Entity / HQ',String(cnt)];
+    });
     const modeForm=isSuper?`<div class="panel section"><h2>Update employer HR & payroll mode (Superadmin)</h2><form id="hr-pol-form">
       <div class="split"><label>Employer entity<select name="entityId">${cfg.entities.map(e=>`<option value="${esc(e.id)}" ${e.id===employerId?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label><label>Payroll mode<select name="payrollMode"><option value="central">central</option><option value="franchise-managed">franchise-managed</option><option value="external">external</option></select></label></div>
       <label>Head office visibility<select name="headOfficeSharing"><option value="full">full (central controlled)</option><option value="summary-only">summary-only (franchise privacy)</option></select></label>
       <label>Reason<textarea name="reason" required minlength="5" maxlength="500"></textarea></label>
       <button class="primary" type="submit">Save HR policy</button><p id="hr-pol-msg"></p>
     </form></div>`:'';
-    body=`<div class="grid">${metric('Employees in scope',emps.length,'Separate employer vs assignment')}${metric('Open corrections / reqs',corrs.filter(c=>c.status==='pending').length+reqs.filter(r=>r.status==='pending').length,'Pending review')}${metric('Payroll runs',runs.length+extRuns.length,'Illustrative statutory tables')}${metric('Published KPI evals',evals.filter(e=>e.status==='published').length,'Frozen snapshots')}</div>
+    body=`<div class="grid">${metric('Active employees',emps.length,'Across branches & central units')}${metric('Payroll runs',runs.length+extRuns.length,'Monthly & cutoff runs')}${metric('Legal employers',cfg.entities.length,'Independent payroll policies')}${metric('Attendance punches',punches.length,`Open requests: ${corrs.filter(c=>c.status==='pending').length+reqs.filter(r=>r.status==='pending').length}`)}</div>
+    <div class="split mb-14">
+      <div class="panel"><h2>Headcount by branch & unit</h2>${table(['Workplace','Scope','Staff'],[...branchStaffRows,...centralStaffRows])}</div>
+      <div class="panel"><h2>Employer payroll policies</h2><p class="muted">Central vs franchise-managed payroll isolation.</p><div class="kv-list">${cfg.entities.map(e=>{const p=cfg.hrPolicies.find(x=>x.entityId===e.id);return `<div class="kv-row"><span>${esc(e.name)}</span><b>${esc(p?.payrollMode||'central')} (${esc(p?.headOfficeSharing||'full')})</b></div>`;}).join('')}</div></div>
+    </div>
     <div class="panel section"><h2>Legal employer HR & payroll policy matrix</h2><p class="muted">Employer, workplace, Finance mode, and ownership are configured independently. Camera attendance captures timestamped evidence with <b>no face recognition by default</b>.</p>${table(['Entity / Employer','Payroll mode','Head office access','Camera attendance','Statutory tables','Updated by'],polRows)}</div>${modeForm}`;
   }else if(hrState.tab==='directory'){
     const eRows=emps.map(e=>[e.code,e.name,entName(e.employerEntityId),wpLabel(e),e.roleTitle,e.salaryRestricted?'Restricted (franchise-private)':`${peso(e.hourlyRateCentavos)}/h`,e.status]);
@@ -2507,6 +2529,7 @@ async function posWorkspaceView(isManager){
     <div class="row my-6">
       ${badge('58mm BT','purple')}
       <small class="muted">${esc(btPrinter.statusSummary())}${cafeState.btStatus?` · ${esc(cafeState.btStatus)}`:''}</small>
+      <input id="bt-tagline" class="inline" maxlength="32" value="${esc(getReceiptTagline())}" placeholder="Receipt header / tagline">
       <button type="button" id="bt-connect">Connect 58mm BT</button>
       <button type="button" id="bt-test-print">Test 58mm Print</button>
     </div>
@@ -2552,9 +2575,11 @@ async function posWorkspaceView(isManager){
         <div id="pay-box-cash">
           <div class="row my-8">
             <button type="button" data-quick="exact">Exact</button>
+            <button type="button" data-quick="10000">₱100</button>
             <button type="button" data-quick="20000">₱200</button>
             <button type="button" data-quick="50000">₱500</button>
             <button type="button" data-quick="100000">₱1,000</button>
+            <button type="button" data-quick="clear">Clear</button>
           </div>
           <label>Cash received (₱)<input id="tender" type="number" min="0" step="0.01"></label>
           <p id="change" class="muted"></p>
@@ -2653,10 +2678,11 @@ async function posWorkspaceView(isManager){
     const sub=rObj.subtotalCentavos??(rObj.totalCentavos+(rObj.discountCentavos||0));
     const disc=rObj.discountCentavos||0;
     const itemRows=(rObj.lines||[]).map(l=>`<div class="p-row"><span>${l.qty}x ${esc(l.itemName||itemName(l.itemId))}</span><span>${esc(peso(l.lineTotalCentavos??(priceOf(l.itemId)*l.qty)))}</span></div>`).join('');
-    return `<div class="p-center p-bold">RAAN DAY VU</div><div class="p-center">${esc(branchName)}</div><div class="p-warn">NOT AN OFFICIAL RECEIPT · TAX NOT CONFIGURED</div><hr class="p-hr"><div class="p-row"><span>Receipt</span><span>${esc(rObj.localReceiptNo||String(rObj.saleId||'').slice(0,12))}</span></div><div class="p-row"><span>Time</span><span>${esc(manilaTime(rObj.soldAt||new Date().toISOString()))}</span></div><div class="p-row"><span>Tender</span><span>${esc(payLabel(rObj.payment))}</span></div><hr class="p-hr">${itemRows||'<div class="p-row"><span>Order items</span><span>'+(esc(peso(sub)))+'</span></div>'}<hr class="p-hr"><div class="p-row"><span>Subtotal</span><span>${esc(peso(sub))}</span></div>${disc>0?`<div class="p-row"><span>Discount</span><span>-${esc(peso(disc))}</span></div>`:''}<div class="p-row p-bold"><span>NET TOTAL</span><span>${esc(peso(rObj.totalCentavos))}</span></div><hr class="p-hr"><div class="p-center">Local / Staging Demo · Thank you!</div>`;
+    const taglineHtml=getReceiptTagline()?`<div class="p-center">${esc(getReceiptTagline())}</div>`:'';
+    return `<div class="p-center p-bold">RAAN DAY VU</div><div class="p-center">${esc(branchName)}</div>${taglineHtml}<div class="p-warn">NOT AN OFFICIAL RECEIPT · TAX NOT CONFIGURED</div><hr class="p-hr"><div class="p-row"><span>Receipt</span><span>${esc(rObj.localReceiptNo||String(rObj.saleId||'').slice(0,12))}</span></div><div class="p-row"><span>Time</span><span>${esc(manilaTime(rObj.soldAt||new Date().toISOString()))}</span></div><div class="p-row"><span>Tender</span><span>${esc(payLabel(rObj.payment))}</span></div><hr class="p-hr">${itemRows||'<div class="p-row"><span>Order items</span><span>'+(esc(peso(sub)))+'</span></div>'}<hr class="p-hr"><div class="p-row"><span>Subtotal</span><span>${esc(peso(sub))}</span></div>${disc>0?`<div class="p-row"><span>Discount</span><span>-${esc(peso(disc))}</span></div>`:''}<div class="p-row p-bold"><span>NET TOTAL</span><span>${esc(peso(rObj.totalCentavos))}</span></div><hr class="p-hr"><div class="p-center">Local / Staging Demo · Thank you!</div>`;
   };
   const btPrintReceiptObj=async rObj=>{
-    const job=await btPrinter.printReceipt(rObj,{branchName,itemLabel:itemName,openDrawer:true});
+    const job=await btPrinter.printReceipt(rObj,{branchName,itemLabel:itemName,tagline:getReceiptTagline(),openDrawer:true});
     appendOffLog(branchId,cafeState.terminalId,'receipt.print',`58mm BT printed receipt ${rObj.localReceiptNo||String(rObj.saleId||'').slice(0,10)}`,{bytes:job.byteLength,mode:job.mode});
     cafeState.btStatus=`Printed ${job.byteLength} B (${job.mode})`;
     return cafeState.btStatus;
@@ -2670,6 +2696,10 @@ async function posWorkspaceView(isManager){
   });
 
   if(cafeState.tab==='pos'){
+    if(!window._rdvBtAutoTried&&window.Capacitor?.isNativePlatform?.()){
+      window._rdvBtAutoTried=true;
+      btPrinter.autoReconnect().catch(()=>{});
+    }
     const subTotalOf=()=>cafeState.cart.reduce((t,l)=>t+priceOf(l.itemId)*l.qty,0);
     const discountPayloadOf=sub=>{
       if(sub<=0)return null;
@@ -2770,6 +2800,7 @@ async function posWorkspaceView(isManager){
         await navigate('cafe');
       }catch(err){p.className='error';p.textContent=err.message;}
     });
+    document.querySelector('#bt-tagline')?.addEventListener('change',e=>{setReceiptTagline(e.target.value);});
     document.querySelector('#bt-connect')?.addEventListener('click',async()=>{
       const p=document.querySelector('#pos-off-msg');
       try{const dev=await btPrinter.connect();cafeState.btStatus=`Connected ${dev.name}`;await navigate('cafe');}
@@ -2778,7 +2809,7 @@ async function posWorkspaceView(isManager){
     document.querySelector('#bt-test-print')?.addEventListener('click',async()=>{
       const p=document.querySelector('#pos-off-msg');
       try{
-        const job=await btPrinter.printReceipt({saleId:'TEST-58MM',localReceiptNo:'BT-TEST-01',branchId,soldAt:new Date().toISOString(),lines:[{itemId:'hot-americano',itemName:'58mm Test Line',qty:1,lineTotalCentavos:0}],subtotalCentavos:0,discountCentavos:0,totalCentavos:0,payment:{method:'cash',tenderedCentavos:0,changeCentavos:0}},{branchName,itemLabel:itemName,openDrawer:true});
+        const job=await btPrinter.printReceipt({saleId:'TEST-58MM',localReceiptNo:'BT-TEST-01',branchId,soldAt:new Date().toISOString(),lines:[{itemId:'hot-americano',itemName:'58mm Test Line',qty:1,lineTotalCentavos:0}],subtotalCentavos:0,discountCentavos:0,totalCentavos:0,payment:{method:'cash',tenderedCentavos:0,changeCentavos:0}},{branchName,itemLabel:itemName,tagline:getReceiptTagline(),openDrawer:true});
         appendOffLog(branchId,cafeState.terminalId,'receipt.print',`58mm BT test slip (${job.byteLength} bytes, ${job.mode})`,{mode:job.mode,bytes:job.byteLength});
         cafeState.btStatus=`Test printed ${job.byteLength} B (${job.mode})`;
         await navigate('cafe');
@@ -2826,6 +2857,7 @@ async function posWorkspaceView(isManager){
       draw();
     });
     document.querySelectorAll('[data-quick]').forEach(b=>b.onclick=()=>{
+      if(b.dataset.quick==='clear'){document.querySelector('#tender').value='';draw();return;}
       const v=b.dataset.quick==='exact'?totalOf():Number(b.dataset.quick);
       document.querySelector('#tender').value=(v/100).toFixed(2);
       draw();
@@ -2879,7 +2911,7 @@ async function posWorkspaceView(isManager){
               ?await api(`orders/${encodeURIComponent(cafeState.activeOrder)}/pay`,{payment,...(discObj?{discount:discObj}:{})})
               :await api('sales',{saleId:crypto.randomUUID(),branchId,...(cafeState.terminalId?{terminalId:cafeState.terminalId}:{}),orderType:cafeState.orderType,lines:cafeState.cart,payment,...(discObj?{discount:discObj}:{})});
           }catch(netErr){
-            if(netErr instanceof TypeError&&!cafeState.activeOrder&&getOffSnap(branchId)&&method==='cash'){
+            if((netErr instanceof TypeError||netErr?.isNetworkError)&&!cafeState.activeOrder&&getOffSnap(branchId)&&method==='cash'){
               cafeState.offlineMode=true;
               r=queueOffline();
             }else throw netErr;
@@ -3059,7 +3091,10 @@ async function realestateView(){
     const pRows=ov.properties.map(p=>[p.code,p.name,p.location,p.classification,peso(p.carryingCentavos),p.indicativeEstimateCentavos===null?'Not valued':peso(p.indicativeEstimateCentavos),p.status]);
     const aRows=ov.acquisitions.map(a=>[a.code,a.name,a.location,peso(a.askingCentavos),peso(a.estAnnualNoiCentavos),a.dueDiligence,a.status,isSuper&&['review','draft'].includes(a.status)&&a.requestedBy!==me.user.id?`<button class="primary" data-acq-dec="${esc(a.id)}" data-dec="approve">Approve</button> <button class="danger" data-acq-dec="${esc(a.id)}" data-dec="reject">Reject</button>`:(a.decisionReason||a.status)]);
     body=`<div class="grid">${metric('Properties',ov.properties.length,'Real Estate portfolio')}${metric('Carrying value (GL basis)',peso(totalCarrying),'Book assets (not revalued)')}${metric('Indicative market est.',peso(totalIndicative),'Uncertified separate estimates')}${metric(`Rent billed (${period})`,peso(billedRent),`Outstanding: ${peso(openRent)}`)}</div>
-    <div class="panel section"><h2>Property & valuation register</h2><p class="muted">Title holder is distinct from tenant/operator; indicative estimates never adjust GL carrying values.</p>${table(['Code','Property','Location','Classification','Carrying value','Indicative est.','Status'],pRows)}</div>
+    <div class="split mb-14">
+      <div class="panel"><h2>Property & valuation register</h2><p class="muted">Title holder is distinct from tenant/operator; indicative estimates never adjust GL carrying values.</p>${table(['Code','Property','Location','Classification','Carrying value','Indicative est.','Status'],pRows)}</div>
+      <div class="panel"><h2>Portfolio & lease summary (${esc(period)})</h2><p class="muted">Holding entity ownership and rental income boundaries.</p><div class="kv-list"><div class="kv-row"><span>Active leases</span><b>${ov.leases.length}</b></div><div class="kv-row"><span>Entity revenue (${esc(period)})</span><b>${esc(peso(ov.financeSummary.revenueCentavos))}</b></div><div class="kv-row"><span>OPEX (${esc(period)})</span><b>${esc(peso(ov.financeSummary.operatingExpensesCentavos))}</b></div><div class="kv-row"><span>Intercompany rent</span><b>${esc(peso(ov.financeSummary.intercompanyRevenueCentavos))}</b></div></div></div>
+    </div>
     <div class="split section">
       <div class="panel"><h2>Register property</h2><form id="re-prop-form"><div class="split"><label>Name<input name="name" required minlength="3" maxlength="100"></label><label>Location<input name="location" required minlength="2" maxlength="100"></label></div><div class="split"><label>Classification<input name="classification" value="Investment property" required></label><label>Status<select name="status"><option value="vacant">Vacant</option><option value="construction">Construction</option></select></label></div><div class="split"><label>Carrying cost (₱)<input name="carryingPesos" type="number" min="0" step="0.01" required></label><label>Indicative estimate (₱, optional)<input name="estPesos" type="number" min="0" step="0.01"></label></div><button class="primary" type="submit">Add property</button><p id="re-prop-msg"></p></form></div>
       <div class="panel"><h2>New acquisition pipeline</h2><form id="re-acq-form"><div class="split"><label>Opportunity<input name="name" required minlength="3" maxlength="100"></label><label>Location<input name="location" required minlength="2" maxlength="100"></label></div><div class="split"><label>Asking price (₱)<input name="askingPesos" type="number" min="1" step="0.01" required></label><label>Est. acq. costs (₱)<input name="acqCostPesos" type="number" min="0" step="0.01" value="0" required></label></div><div class="split"><label>Est. annual NOI (₱)<input name="noiPesos" type="number" min="0" step="0.01" required></label><label>Due diligence<input name="dueDiligence" required value="Title & zoning check"></label></div><button class="primary" type="submit">Submit for executive review</button><p id="re-acq-msg"></p></form></div>
@@ -3223,7 +3258,10 @@ async function holdingsView(){
     compRows.push(['Eliminations (IC rent/services + dividends)','—',`-${peso(c.eliminations.totalIncomeEliminatedCentavos)}`,`-${peso(c.eliminations.eliminatedCentavos)}`,peso(c.eliminations.eliminatedCentavos-c.eliminations.totalIncomeEliminatedCentavos)]);
     compRows.push(['Consolidated RDV Group','100% controlled',peso(c.consolidated.revenueCentavos),peso(c.consolidated.directCostsCentavos+c.consolidated.operatingExpensesCentavos),peso(c.consolidated.netIncomeCentavos)]);
     body=`<div class="grid">${metric('Confirmed subsidiaries',ov.entities.filter(e=>e.ownershipBps===10000).length,'Logistics & Real Estate (100%)')}${metric('Group revenue',peso(c.consolidated.revenueCentavos),`Consolidated (${period})`)}${metric('Group net profit',peso(c.consolidated.netIncomeCentavos),'After IC & dividend eliminations')}${metric('Open capital requests',ov.capitalRequests.filter(x=>x.status==='pending').length,'Pending authorization')}</div>
-    <div class="panel section"><h2>Group performance (${esc(period)})</h2><p class="muted">Controlled entities only (Holdings + Logistics + Real Estate). Unconfirmed entities and independent franchises are excluded.</p>${table(['Entity','Control','Revenue','Expenses','Net profit'],compRows,{wrapCols:[0]})}</div>
+    <div class="split mb-14">
+      <div class="panel"><h2>Group performance (${esc(period)})</h2><p class="muted">Controlled entities only (Holdings + Logistics + Real Estate). Unconfirmed entities and independent franchises are excluded.</p>${table(['Entity','Control','Revenue','Expenses','Net profit'],compRows,{wrapCols:[0]})}</div>
+      <div class="panel"><h2>Consolidation & capital summary</h2><p class="muted">Eliminations & shareholder readiness (${esc(period)}).</p><div class="kv-list"><div class="kv-row"><span>Standalone controlled revenue</span><b>${esc(peso(c.standaloneSum.revenueCentavos))}</b></div><div class="kv-row"><span>IC & dividend eliminations</span><b>${esc(peso(c.eliminations.totalIncomeEliminatedCentavos))}</b></div><div class="kv-row"><span>Consolidated net income</span><b>${esc(peso(c.consolidated.netIncomeCentavos))}</b></div><div class="kv-row"><span>Capital investors / pending</span><b>${ov.capitalReadiness.investorCount} / ${ov.capitalReadiness.pendingVerificationCount}</b></div></div></div>
+    </div>
     <div class="panel section"><h2>Royalty entitlements (read-only from Brand & Franchising)</h2><p class="muted">Ownership stake and royalty entitlement are independent controls.</p>${table(['Branch','Principal %','Holdings %','Effective date'],ov.royaltySummary.map(r=>[r.name+(r.beneficiaryAssumption?' *':''),pct(r.principalBps),pct(r.holdingsBps),r.effectiveDate]))}</div>`;
   }else if(holdState.tab==='entities'){
     const eRows=ov.entities.map(e=>[e.name,e.controlled?'Controlled':'Unconfirmed / excluded',bpsLabel(e.ownershipBps)]);

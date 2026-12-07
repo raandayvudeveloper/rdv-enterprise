@@ -76,11 +76,29 @@ class BtPrinterManager {
     return this.connectedDevice;
   }
 
+  async autoReconnect() {
+    const cap = this.nativePlugin();
+    if (!cap || this.connectedDevice?.mode !== 'capacitor' || !this.connectedDevice?.address) {
+      return { reconnected: false, skipped: true };
+    }
+    try {
+      await cap.connect({ address: this.connectedDevice.address });
+      return { reconnected: true, device: this.connectedDevice };
+    } catch (err) {
+      return { reconnected: false, error: err?.message || 'Bluetooth reconnect failed' };
+    }
+  }
+
   async sendRaw(encoded) {
     const cap = this.nativePlugin();
     if (cap && this.connectedDevice?.mode === 'capacitor') {
-      await cap.connect({ address: this.connectedDevice.address });
-      await cap.printRawBase64({ base64: encoded.base64 });
+      try {
+        await cap.connect({ address: this.connectedDevice.address });
+        await cap.printRawBase64({ base64: encoded.base64 });
+      } catch {
+        await cap.connect({ address: this.connectedDevice.address });
+        await cap.printRawBase64({ base64: encoded.base64 });
+      }
       this.lastJob = {
         mode: 'capacitor',
         printedAt: new Date().toISOString(),

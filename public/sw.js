@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rdv-static-shell-v7';
+const CACHE_NAME = 'rdv-static-shell-v8';
 const STATIC_ASSETS = [
   '/',
   '/app.js',

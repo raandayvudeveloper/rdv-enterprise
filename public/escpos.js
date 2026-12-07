@@ -73,9 +73,11 @@ export function encode58mmReceipt(receipt, meta = {}) {
     : 'CASH';
   const rcptId = receipt?.localReceiptNo || String(receipt?.saleId || '').slice(0, 14) || 'LOCAL-RCPT';
 
+  const tagline = String(meta.tagline || '').trim().slice(0, COLS_58MM);
   const headerLines = [
     centerLine('RAAN DAY VU (RDV)'),
     centerLine(branchName),
+    ...(tagline ? [centerLine(tagline)] : []),
     centerLine('NOT AN OFFICIAL RECEIPT'),
     centerLine('TAX NOT CONFIGURED'),
     ruleLine()

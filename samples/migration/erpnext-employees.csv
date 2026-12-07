@@ -1,0 +1,7 @@
+employeeId,code,name,employerEntityId,workplaceType,workplaceId,roleTitle,hourlyRateCentavos,pin
+emp-imp-01,EMP-301,Lorenzo V.,principal,branch,ozamiz-main,Store Lead,14500,4321
+emp-imp-02,EMP-302,Clarisse G.,principal,branch,sm-cdo,Senior Barista,11200,5432
+emp-imp-03,EMP-303,Miguel T.,commissary,entity,commissary,Commissary Baker,12000,6543
+emp-imp-04,EMP-304,Paolo N.,logistics,entity,logistics,Delivery Driver,11500,7654
+emp-imp-05,EMP-305,Camille B.,holdings,entity,holdings,Finance Officer,15500,8765
+emp-imp-06,EMP-306,Rafael D.,realestate,entity,realestate,Site Technician,13000,9876

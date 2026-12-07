@@ -2,6 +2,15 @@ name: RDV CI Verification & Android POS APK
 
 on:
   workflow_dispatch:
+    inputs:
+      build_profile:
+        description: 'Capacitor cleartext profile (lan-debug allows local http Wi-Fi; https-staging disables cleartext)'
+        required: false
+        default: 'lan-debug'
+        type: choice
+        options:
+          - lan-debug
+          - https-staging
   push:
     branches: [ main, master ]
   pull_request:
@@ -17,7 +26,7 @@ jobs:
       - name: Run static, CSP, OpenAPI 3.1, dry-run & readiness checks
         run: node scripts/verify-readiness.mjs
       - name: Run dependency-free demo & unit test suites
-        run: node --test tests/catalog.test.mjs tests/governance.test.mjs tests/sessions.test.mjs tests/royalty.test.mjs tests/option-a-pwa-print.test.mjs tests/android-ci-handoff.test.mjs tests/lan-dev.test.mjs
+        run: node --test tests/catalog.test.mjs tests/governance.test.mjs tests/sessions.test.mjs tests/royalty.test.mjs tests/option-a-pwa-print.test.mjs tests/android-ci-handoff.test.mjs tests/lan-dev.test.mjs tests/phase-234-pack.test.mjs
 
   build-android-pos-apk:
     needs: verify-and-test
@@ -33,13 +42,23 @@ jobs:
           java-version: '21'
       - name: Accept preinstalled Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-      - name: Install Capacitor & sync web bundle
+      - name: Configure Capacitor & debug keystore (optional persistent secret)
         working-directory: mobile-pos-android
+        env:
+          BUILD_PROFILE: ${{ github.event.inputs.build_profile || 'lan-debug' }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
+          if [ "$BUILD_PROFILE" = "https-staging" ]; then
+            node -e "const fs=require('node:fs');const p='capacitor.config.json';const c=JSON.parse(fs.readFileSync(p,'utf8'));c.server={...(c.server||{}),androidScheme:'https',cleartext:false};fs.writeFileSync(p,JSON.stringify(c,null,2)+'\n');"
+          fi
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            mkdir -p "$HOME/.android"
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$HOME/.android/debug.keystore"
+          fi
           npm install --no-audit --no-fund
           npm run sync:web
           npx cap add android
-          node scripts/configure-android.mjs
+          node scripts/configure-android.mjs --version-code "${{ github.run_number }}" --version-name "1.0.${{ github.run_number }}"
           npx cap sync android
       - name: Build Debug APK
         working-directory: mobile-pos-android/android

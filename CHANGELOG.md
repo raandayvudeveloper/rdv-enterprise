@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Tracks 2, 3, 4 & 6-month enterprise sample dataset (b6)
+- Added `scripts/seed-6m-demo.mjs` (`npm run seed:6m`) generating 6 months (`2026-07`–`2026-12`) of sales, balanced entity GL expenses/income/journals, Commissary batches & supply orders, Logistics deliveries/PODs/billing, and 130 employees (`10–14` per branch across all 10 branches) with 30 monthly payroll runs and balanced central payroll GL accruals.
+- Added offline CSV migration loader `scripts/import-csv.mjs` (`npm run migration:import`, `--apply`) and `samples/migration/erpnext-employees.csv` with pre-import backups, idempotent GL/stock/employee import, and automated reconciliation gates.
+- Polished Android POS & CI: added `autoReconnect()` + single-retry print recovery in `public/bt-printer.js`, receipt tagline (`meta.tagline`) in `public/escpos.js`, `₱100` & `Clear` quick-cash buttons + tagline input in `public/app.js`, `--version-code`/`--version-name` in `mobile-pos-android/scripts/configure-android.mjs`, and optional `ANDROID_KEYSTORE_BASE64` persistent signing + `build_profile` input in `.github/workflows/ci-and-apk.yml`.
+- Polished overview dashboards in `public/app.js` for **Main HR** (headcount-by-branch breakdown), **Commissary**, **Logistics**, **Holdings**, and **Real Estate**, and bumped build tag to `b6` & SW cache to `rdv-static-shell-v8`.
+
 ## Unreleased — Zero-header module workspaces & simplified layout (b5)
 - Removed all module-level `<h1>` + subtitle page headers (`viewHead`) so every workspace opens directly into its cards/controls underneath the top breadcrumb bar.
 - Adjusted top bar & KPI grid spacing in `public/style.css` and bumped Service Worker cache to `rdv-static-shell-v7`.
