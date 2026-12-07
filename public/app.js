@@ -33,7 +33,13 @@ async function api(path,data){
   const lanTok=getApiBase()&&getLanToken();
   if(lanTok)headers['authorization']='Bearer '+lanTok;
   const r=await fetch(apiUrl(path),{method:data===undefined?'GET':'POST',credentials:'include',...(Object.keys(headers).length?{headers}:{}),...(data===undefined?{}:{body:JSON.stringify(data)})});
-  const j=await r.json();
+  const raw=await r.text();
+  let j=null;
+  try{j=raw?JSON.parse(raw):{};}catch{
+    throw Error(getApiBase()
+      ?'Server returned non-JSON response. Verify your Server URL is running RDV Enterprise.'
+      :'No backend API at same origin. Enter your RDV Server URL (e.g. http://192.168.1.10:3000) under "Tablet / Staging Server URL" and tap Save & Test Connection.');
+  }
   if(!r.ok)throw Error(j.error||'Request failed');
   return j;
 }
@@ -85,7 +91,8 @@ const metric=(label,value,detail)=>`<div class="panel"><small>${esc(label)}</sma
 function login(){
   const cachedTerm=offlineDb.getAnyCachedTerminal();
   const offlineBtn=cachedTerm?`<div class="panel my-8"><b>Offline POS Available</b><p class="muted my-6">Cached catalog: ${esc(cachedTerm.branchName)} (${esc(cachedTerm.snapshotId||'')}) · Queued sales: ${getOffQueue(cachedTerm.branchId).length} · Queued logs: ${getOffLogs(cachedTerm.branchId).length}</p><button type="button" id="boot-offline-pos">Continue in Offline POS Mode</button></div>`:'';
-  const serverCfgBox=`<details class="my-8"><summary>Tablet / Staging Server URL (${esc(getApiBase()||'Same-origin')})</summary><form id="api-base-form" class="my-6"><label>Server Base URL (blank = same origin)<input id="api-base-input" type="url" value="${esc(getApiBase())}" placeholder="https://staging.example.com or http://192.168.1.50:3000"></label><div class="row"><button type="submit" id="api-base-test">Save & Test Connection</button><button type="button" id="api-base-reset">Reset to Same-Origin</button></div><p id="api-base-msg" class="muted my-6"></p></form></details>`;
+  const isNative=Boolean(window.Capacitor?.isNativePlatform?.());
+  const serverCfgBox=`<details class="my-8"${isNative&&!getApiBase()?' open':''}><summary id="api-base-summary">Tablet / Staging Server URL (${esc(getApiBase()||'Same-origin')})</summary><form id="api-base-form" class="my-6"><label>Server Base URL (blank = same origin)<input id="api-base-input" type="text" inputmode="url" value="${esc(getApiBase())}" placeholder="https://staging.example.com or http://192.168.1.50:3000"></label><div class="row"><button type="submit" id="api-base-test">Save & Test Connection</button><button type="button" id="api-base-reset">Reset to Same-Origin</button></div><p id="api-base-msg" class="muted my-6"></p></form></details>`;
   app.innerHTML=`<div class="login panel"><div class="brand"><div class="logo">rdv.</div><div><b>raan·day·vu</b><br><small>Enterprise System · 1.0 Local RC</small></div></div><h1>Sign in</h1><p class="muted">Local development accounts. No production data.</p><form id="login"><label>Demo account<select name="account">${['admin','admin2','marketing','gm','manager','cashier','kitchen','commissary','logistics','finance','hr','realestate','capital','employee','investor','customer'].map(x=>`<option>${x}</option>`).join('')}</select></label><label>Password<input name="password" type="password" required value="RDV-demo-only"></label><button class="primary" type="submit">Sign in to workspace</button><p id="error" class="error"></p></form><div id="lan-apk-slot"></div>${offlineBtn}${serverCfgBox}<div class="note">Use different accounts to test module access. Branch manager, cashier and kitchen are assigned to Ozamiz Main only.</div></div>`;
   api('config').then(cfg=>{
     const slot=document.querySelector('#lan-apk-slot');
@@ -110,6 +117,8 @@ function login(){
     try{
       const saved=setApiBase(document.querySelector('#api-base-input').value);
       const cfg=await api('config');
+      const sum=document.querySelector('#api-base-summary');
+      if(sum)sum.textContent=`Tablet / Staging Server URL (${saved||'Same-origin'})`;
       p.className='success my-6';
       p.textContent=`Connected (${saved||'Same-origin'}) · mode: ${cfg.mode}`;
     }catch(err){
@@ -121,6 +130,8 @@ function login(){
   document.querySelector('#api-base-reset')?.addEventListener('click',()=>{
     setApiBase('');
     document.querySelector('#api-base-input').value='';
+    const sum=document.querySelector('#api-base-summary');
+    if(sum)sum.textContent='Tablet / Staging Server URL (Same-origin)';
     const p=document.querySelector('#api-base-msg');
     p.className='muted my-6';
     p.textContent='Reset to same-origin (/api/*).';

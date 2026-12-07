@@ -6,6 +6,7 @@
     "allowMixedContent": false
   },
   "server": {
-    "androidScheme": "http"
+    "androidScheme": "http",
+    "cleartext": true
   }
 }

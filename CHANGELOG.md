@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Android APK LAN cleartext & sign-in UX fix
+- Enabled `"cleartext": true` in `mobile-pos-android/capacitor.config.json` (`server`) so Android 9+ WebViews permit `http://<LAN-IP>:3000` requests during local Wi-Fi testing (disable for HTTPS production).
+- Updated `public/app.js` `api()` to parse responses via `r.text()` with a clear prompt when the APK calls same-origin static assets instead of a configured server URL, auto-open **Tablet / Staging Server URL** inside native builds when blank, update `#api-base-summary` live, and use `type="text" inputmode="url"`.
+
 ## Unreleased — core governance slice (local demo only)
 - Entity changes require a request and approval by a different superadmin; stale requests (entity changed since request) and decided requests are rejected; all decisions audited.
 - Superadmins can change an account's role or enable/disable it with a reason; changes apply to existing sessions on the next request and are audited. Self-changes are denied.
