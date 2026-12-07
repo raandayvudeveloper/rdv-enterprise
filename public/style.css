@@ -62,12 +62,10 @@ h3{font-size:14px;margin:0 0 4px}
 .shell.collapsed .side-user{justify-content:center}
 .side-backdrop{display:none}
 .main{min-width:0;padding:18px 28px}
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;border-bottom:1px solid var(--line);padding-bottom:12px}
 .top-left{display:flex;align-items:center;gap:10px;min-width:0}
 .top .row{flex-wrap:nowrap;gap:8px;flex-shrink:0}
 .top button{padding:7px 11px;font-size:13px}
-.view-head{margin:0 0 14px}
-.view-head p{margin:2px 0 0;font-size:13px}
 .page-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px}
 .kv-list{display:flex;flex-direction:column}
 .kv-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #ebeff4}
@@ -79,7 +77,7 @@ h3{font-size:14px;margin:0 0 4px}
 .badge.warn{background:#fef3db;color:#9a5b00;border-color:#f4d799}
 .badge.bad{background:#fdebec;color:#a83b42;border-color:#f0c2c6}
 .badge.purple{background:var(--purple-soft);color:var(--purple);border-color:#d4cef8}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:15px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:0 0 14px}
 .panel,.tile{border:1px solid var(--line);background:#fff;border-radius:12px;padding:18px;box-shadow:0 1px 2px rgba(25,38,59,.03)}
 .tile{text-align:left;min-height:116px;white-space:normal}
 .tile .symbol{font-size:21px;color:var(--purple);margin-bottom:12px}

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Zero-header module workspaces & simplified layout (b5)
+- Removed all module-level `<h1>` + subtitle page headers (`viewHead`) so every workspace opens directly into its cards/controls underneath the top breadcrumb bar.
+- Adjusted top bar & KPI grid spacing in `public/style.css` and bumped Service Worker cache to `rdv-static-shell-v7`.
+
 ## Unreleased — Simplified workspace headers & smart horizontal tab visibility (b4)
 - Removed redundant repeated module titles, ALL-CAPS pilot banners, and duplicate right-side CTAs across module views, displaying the active sub-section title cleanly to match the top breadcrumb.
 - Hid duplicate horizontal `.tabs` bars when the desktop sidebar dropdown is expanded, automatically surfacing compact `.tabs` when the sidebar is minimized (`.shell.collapsed`) or on mobile/tablet (`<= 900px`).

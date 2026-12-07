@@ -101,7 +101,7 @@ function login(){
   const offlineBtn=cachedTerm?`<div class="panel my-8"><b>Offline POS Available</b><p class="muted my-6">Cached catalog: ${esc(cachedTerm.branchName)} (${esc(cachedTerm.snapshotId||'')}) · Queued sales: ${getOffQueue(cachedTerm.branchId).length} · Queued logs: ${getOffLogs(cachedTerm.branchId).length}</p><button type="button" id="boot-offline-pos">Continue in Offline POS Mode</button></div>`:'';
   const isNative=Boolean(window.Capacitor?.isNativePlatform?.());
   const serverCfgBox=`<details class="my-8"${isNative&&!getApiBase()?' open':''}><summary id="api-base-summary">Tablet / Staging Server URL (${esc(getApiBase()||'Same-origin')})</summary><form id="api-base-form" class="my-6"><label>Server Base URL (blank = same origin)<input id="api-base-input" type="text" inputmode="url" value="${esc(getApiBase())}" placeholder="https://staging.example.com or http://192.168.1.50:3000"></label><div class="row"><button type="submit" id="api-base-test">Save & Test Connection</button><button type="button" id="api-base-reset">Reset to Same-Origin</button></div><p id="api-base-msg" class="muted my-6"></p></form></details>`;
-  app.innerHTML=`<div class="login panel"><div class="brand"><div class="logo">rdv.</div><div><b>raan·day·vu</b><br><small>Enterprise System · 1.0 Local RC · b4</small></div></div><h1>Sign in</h1><p class="muted">Local development accounts. No production data.</p><form id="login"><label>Demo account<select name="account">${['admin','admin2','marketing','gm','manager','cashier','kitchen','commissary','logistics','finance','hr','realestate','capital','employee','investor','customer'].map(x=>`<option>${x}</option>`).join('')}</select></label><label>Password<input name="password" type="password" required value="RDV-demo-only"></label><button class="primary" type="submit">Sign in to workspace</button><p id="error" class="error"></p></form><div id="lan-apk-slot"></div>${offlineBtn}${serverCfgBox}<div class="note">Use different accounts to test module access. Branch manager, cashier and kitchen are assigned to Ozamiz Main only.</div></div>`;
+  app.innerHTML=`<div class="login panel"><div class="brand"><div class="logo">rdv.</div><div><b>raan·day·vu</b><br><small>Enterprise System · 1.0 Local RC · b5</small></div></div><h1>Sign in</h1><p class="muted">Local development accounts. No production data.</p><form id="login"><label>Demo account<select name="account">${['admin','admin2','marketing','gm','manager','cashier','kitchen','commissary','logistics','finance','hr','realestate','capital','employee','investor','customer'].map(x=>`<option>${x}</option>`).join('')}</select></label><label>Password<input name="password" type="password" required value="RDV-demo-only"></label><button class="primary" type="submit">Sign in to workspace</button><p id="error" class="error"></p></form><div id="lan-apk-slot"></div>${offlineBtn}${serverCfgBox}<div class="note">Use different accounts to test module access. Branch manager, cashier and kitchen are assigned to Ozamiz Main only.</div></div>`;
   api('config').then(cfg=>{
     const slot=document.querySelector('#lan-apk-slot');
     if(slot&&cfg?.lanDev&&cfg?.apkAvailable){
@@ -364,9 +364,6 @@ function renderNavItem(id,icon,label){
   return `<div class="nav-item"><button type="button" class="nav${isActiveMod?' active':''}" data-view="${esc(id)}" title="${esc(label)}"><span class="nav-ico">${icon}</span><span class="nav-label">${esc(label)}</span></button>${caret}</div>${subHtml}`;
 }
 
-const activeSubLabel=(modId,fallback='')=>getModuleMenu(modId).find(s=>s.tab===getActiveSubTab(modId))?.label||fallback;
-const viewHead=(title,meta='')=>`<div class="view-head"><h1>${esc(title)}</h1>${meta?`<p class="muted">${esc(meta)}</p>`:''}</div>`;
-
 function shell(html){
   if(getModuleMenu(view).length)uiState.openMenus.add(view);
   const modObj=me.modules.find(m=>m.id===view);
@@ -464,7 +461,7 @@ async function navigate(v){
     }
     if(v==='audit'){
       const logs=await api('audit');
-      shell(`<h1>Audit trail</h1><p class="muted">Append-only governance, access, catalog, stock and POS audit events</p><p class="mb-10"><a class="badge purple" href="/api/audit/export" download="rdv-audit-redacted.csv">Export Redacted Audit CSV</a></p><div class="panel">${table(['Timestamp','Actor','Action','Scope / details'],logs.map(x=>[x.createdAt,x.actor,x.action,x.branchIds?.join(', ')||JSON.stringify(x.details??{})]),{wrapCols:[3]})}</div>`);
+      shell(`<p class="mb-10"><a class="badge purple" href="/api/audit/export" download="rdv-audit-redacted.csv">Export Redacted Audit CSV</a></p><div class="panel">${table(['Timestamp','Actor','Action','Scope / details'],logs.map(x=>[x.createdAt,x.actor,x.action,x.branchIds?.join(', ')||JSON.stringify(x.details??{})]),{wrapCols:[3]})}</div>`);
       return;
     }
     if(v==='governance'){await governance();return;}
@@ -570,7 +567,7 @@ async function navigate(v){
         bBody=`<div class="panel mb-14"><h2>Approved version history</h2>${table(['Branch','Principal','Holdings','Effective','Reason'],versions.map(x=>[bs.find(b=>b.id===x.branchId)?.name,pct(x.principalBps),pct(x.holdingsBps),x.effectiveDate,x.reason]))}</div>
         <div class="split"><div class="panel"><h3>Validation rules</h3><p class="muted">No overlapping effective periods. Combined rates must remain within contract limits and backdating is blocked.</p></div><div class="panel"><h3>Historical reporting</h3><p class="muted">Effective rates apply to the sales date, preserving closed statements and historical settlement entries.</p></div></div>`;
       }
-      shell(`${viewHead(activeSubLabel('brand','Network overview'),`${month} · ${bs.length} branches · sample data`)}${tabBar}${bBody}`);
+      shell(`${tabBar}${bBody}`);
       document.querySelectorAll('[data-brandtab]').forEach(b=>b.onclick=()=>{brandState.tab=b.dataset.brandtab;navigate('brand');});
       document.querySelector('#brand-month')?.addEventListener('change',e=>{if(e.target.value){brandState.month=e.target.value;navigate('brand');}});
       document.querySelector('#brand-ben-form')?.addEventListener('submit',async e=>{
@@ -647,8 +644,7 @@ async function governance(){
     <button type="button" id="mfa-req-btn">Request 6-digit Step-Up Code</button>
     ${govState.challengeId?`<input id="mfa-code-in" class="inline" maxlength="6" placeholder="6-digit code" value="${esc(govState.code)}"><button type="button" id="mfa-ver-btn" class="primary">Verify Code</button><small class="muted">Local demo code: <code>${esc(govState.code)}</code></small>`:''}
   </div>${govState.msg?`<p class="my-6 muted" id="mfa-msg">${esc(govState.msg)}</p>`:'<p id="mfa-msg"></p>'}</div>`;
-  shell(`<h1>Governance</h1><p class="muted">Two-person approval for entity and catalog changes. Role and access changes apply immediately and are audited.</p>
-  ${mfaBar}
+  shell(`${mfaBar}
   <div class="grid">${metric('Pending approvals',pending,'Need a second superadmin')}${metric('Accounts',accounts.length,'Local demo accounts')}</div>
   <div class="panel section"><h2>Request entity change</h2><form id="entity-request"><label>Entity<select name="entity">${entityOptions}</select></label><label>Legal name<input name="name" required minlength="3" maxlength="120"></label><label>Holdings equity (%)<input type="number" name="ownership" min="0" max="100" step="0.01" required></label><label>Reason<textarea name="reason" required minlength="5" maxlength="500"></textarea></label><button class="primary" type="submit">Submit for approval</button></form></div>
   <div class="panel section"><h2>Approval queue</h2>${queue}<p id="gov-result"></p></div>
@@ -717,8 +713,7 @@ async function catalogView(){
   const branchSupplyPanels=(isManager||isGmOnly)?`<div class="panel section"><h2>Inbound supply orders & branch delivery receipt</h2><p class="muted">Released centrally by Commissary, dispatched by Logistics. Branch manager confirms receipt after POD submission.</p><div id="branch-supply-orders"></div><h3 class="section">Dispatches awaiting or completed receipt</h3><div id="branch-dispatches"></div><p id="branch-rec-msg"></p><h3 class="section">Matched delivery invoices / transfers</h3><div id="branch-billing"></div><h3 class="section">Delivery disputes</h3><div id="branch-disputes"></div></div>
   <div class="panel section"><h2>Supply compliance cases</h2><p class="muted">Investigative signals only — never automatic accusation. Branch managers may submit explanations.</p><div id="branch-cases"></div><p id="case-note-result"></p></div>`:'';
 
-  shell(`<h1>Catalog & Stock</h1><p class="muted">SAMPLE DATA. Branches see published recipes, prices and sourcing policies (read-only).</p>
-  <div id="cat-items" class="panel"><h2>Items</h2>${table(['Item','Type','Unit','Sourcing policy','Current price','Current recipe'],cat.items.map(i=>[i.name,i.type,i.unit,i.type==='finished'?'—':policyOf(i.id),i.type==='finished'?priceOf(i.id):'—',i.type==='finished'?recipeOf(i.id):'—']))}</div>
+  shell(`<div id="cat-items" class="panel"><h2>Items</h2>${table(['Item','Type','Unit','Sourcing policy','Current price','Current recipe'],cat.items.map(i=>[i.name,i.type,i.unit,i.type==='finished'?'—':policyOf(i.id),i.type==='finished'?priceOf(i.id):'—',i.type==='finished'?recipeOf(i.id):'—']))}</div>
   <div id="cat-balances" class="panel section"><h2>Stock balances</h2><label>Branch<select id="balance-branch">${branchOpts}</select></label><div id="balances"></div></div>
   <div class="panel section"><h2>Reconciliation</h2><div class="split"><label>Branch<select id="rec-branch">${branchOpts}</select></label><label>Item<select id="rec-item">${itemOpts(stockItems)}</select></label></div><div id="rec"></div></div>
   ${canExceptions?'<div id="cat-exceptions" class="panel section"><h2>Operational & POS exceptions</h2><p class="muted">Short-stock, offline price variance, and closed-day offline receipts are flagged for review and central resolution.</p><div id="exceptions"></div><p id="exc-msg"></p></div>':''}
@@ -946,7 +941,7 @@ async function commissaryView(){
     <div class="panel section"><h2>Open manual compliance case</h2><form id="case-form"><div class="split"><label>Branch<select name="branch">${bs.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select></label><label>Stock item<select name="item">${stockItems.map(i=>`<option value="${esc(i.id)}">${esc(i.name)}</option>`).join('')}</select></label></div><div class="split"><label>Signal type<select name="signalType"><option value="count-variance">Count variance</option><option value="negative-stock">Negative stock</option><option value="unexplained-excess">Unexplained excess</option></select></label><label>Expected qty<input name="expectedQty" type="number" step="1" required></label></div><label>Observed / counted qty<input name="observedQty" type="number" step="1" required></label><label>Summary<textarea name="summary" required minlength="5" maxlength="500"></textarea></label><button class="primary" type="submit">Open investigation case</button><p id="case-form-msg"></p></form></div>`;
   }
 
-  shell(`${viewHead(activeSubLabel('commissary','Overview & Stock Health'),'Central supply · sample data')}${tabBar}${body}`);
+  shell(`${tabBar}${body}`);
   document.querySelectorAll('[data-ctab]').forEach(b=>b.onclick=()=>{commState.tab=b.dataset.ctab;navigate('commissary');});
   document.querySelector('#comm-branch')?.addEventListener('change',e=>{commState.branchId=e.target.value;navigate('commissary');});
   document.querySelector('#so-form')?.addEventListener('submit',async e=>{
@@ -1148,7 +1143,7 @@ async function logisticsView(){
     ${deptExpensePanel('logistics','Logistics',logExpenses,'log-exp-form','log-exp-msg')}`;
   }
 
-  shell(`${viewHead(activeSubLabel('logistics','Overview & Dispatch Board'),'Fleet & deliveries · sample data')}${tabBar}${body}`);
+  shell(`${tabBar}${body}`);
   document.querySelectorAll('[data-ltab]').forEach(b=>b.onclick=()=>{logState.tab=b.dataset.ltab;navigate('logistics');});
   document.querySelector('#gps-dispatch')?.addEventListener('change',e=>{logState.dispatchId=e.target.value;navigate('logistics');});
   document.querySelector('#dsp-form')?.addEventListener('submit',async e=>{
@@ -1473,7 +1468,7 @@ async function financeView(){
     </form></div>`:''}`;
   }
 
-  shell(`${viewHead(activeSubLabel('finance','Overview & Consolidation'),'Separate entity ledgers · sample data · tax not configured')}${scopeControls}${tabBar}${body}`);
+  shell(`${scopeControls}${tabBar}${body}`);
 
   document.querySelectorAll('[data-ftab]').forEach(b=>b.onclick=()=>{finState.tab=b.dataset.ftab;navigate('finance');});
   document.querySelector('#fin-entity').onchange=e=>{finState.entityId=e.target.value;finState.liqId='';navigate('finance');};
@@ -1915,7 +1910,7 @@ async function hrView(){
     <div class="panel section"><h2>Applicant pipeline (${applicants.length})</h2>${table(['Candidate','Job','Employer','Note','Stage','Action'],aRows,{rawCols:[5]})}<p id="hr-app-act-msg"></p></div>`;
   }
 
-  shell(`${viewHead(activeSubLabel('hr','Overview & Policies'),'Independent legal employers · sample data')}${tabBar}${body}`);
+  shell(`${tabBar}${body}`);
 
   document.querySelectorAll('[data-htab]').forEach(b=>b.onclick=()=>{hrState.tab=b.dataset.htab;navigate('hr');});
   document.querySelector('#hr-pol-form')?.addEventListener('submit',async e=>{
@@ -2091,7 +2086,7 @@ async function peopleView(){
     ${table(['Period','Cutoff','Employer','Regular','OT','Gross ₱','Deductions ₱','Net pay ₱','Print'],d.payslips.map((p,idx)=>[p.period,p.cutoffLabel,p.employerEntityId,hrs(p.approvedRegularMin),hrs(p.approvedOtMin),peso(p.grossCentavos),peso(p.deductionsCentavos),peso(p.netPayCentavos),`<button type="button" data-print-slip="${idx}">Print Payslip</button>`]),{rawCols:[8]})}</div>`;
   }
 
-  shell(`${viewHead(activeSubLabel('people','My Dashboard'),`${emp.code} · ${emp.name} · own records only`)}${tabBar}${body}`);
+  shell(`${tabBar}${body}`);
   document.querySelectorAll('[data-ptab]').forEach(b=>b.onclick=()=>{peopleState.tab=b.dataset.ptab;navigate('people');});
   document.querySelectorAll('[data-pkpi-ack]').forEach(b=>b.onclick=async()=>{
     try{await api(`people/kpi/${encodeURIComponent(b.dataset.pkpiAck)}/respond`,{action:'acknowledge',note:'Score reviewed and acknowledged'});await navigate('people');}
@@ -2329,8 +2324,7 @@ async function kitchenOnlyView(){
   const branchId=me.user.branchIds[0];
   const [bs,tickets,tMetrics]=await Promise.all([api('branches'),api(`tickets?branchId=${encodeURIComponent(branchId)}&status=${encodeURIComponent(cafeState.kdsStatus)}`),api(`tickets/metrics?branchId=${encodeURIComponent(branchId)}`)]);
   const branchName=bs.find(b=>b.id===branchId)?.name||branchId;
-  shell(`<h1>Kitchen / Bar Display</h1><p class="muted">${esc(branchName)} · PILOT · SAMPLE DATA · Preparation events do not alter stock</p>
-  ${renderOrderBoard(tMetrics)}
+  shell(`${renderOrderBoard(tMetrics)}
   <div class="row mb-14"><button class="${cafeState.kdsStatus==='open'?'primary':''}" data-kds-filter="open">Open queue</button><button class="${cafeState.kdsStatus==='ready'?'primary':''}" data-kds-filter="ready">Ready (${tMetrics.readyCount})</button><button class="${cafeState.kdsStatus==='all'?'primary':''}" data-kds-filter="all">All tickets</button><button id="kds-refresh">Refresh</button></div>
   ${renderKdsCards(tickets)}<p id="kds-msg"></p>`);
   document.querySelectorAll('[data-kds-filter]').forEach(b=>b.onclick=()=>{cafeState.kdsStatus=b.dataset.kdsFilter;navigate('cafe');});
@@ -2651,7 +2645,7 @@ async function posWorkspaceView(isManager){
     body=renderGmComparisonPanel(gmComp);
   }
 
-  shell(`${viewHead(activeSubLabel('cafe','POS Terminal'),`${branchName} · sample data · tax not configured`)}${tabBar}${body}`);
+  shell(`${tabBar}${body}`);
 
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{cafeState.tab=b.dataset.tab;cafeState.banner='';navigate('cafe');});
 
@@ -3012,8 +3006,7 @@ async function cafeOversightView(){
     ${termPanel}`;
   }
 
-  shell(`${viewHead(activeSubLabel('cafe','Branch Oversight'),'Authorized store oversight · sample data · tax not configured')}
-  <div class="panel mb-14"><div class="split"><label class="field-narrow">Business date<input id="ov-date" type="date" value="${esc(date)}"></label><label class="field-branch">Active branch<select id="ov-branch">${bs.map(b=>`<option value="${esc(b.id)}" ${b.id===branchId?'selected':''}>${esc(b.name)}</option>`).join('')}</select></label></div></div>
+  shell(`<div class="panel mb-14"><div class="split"><label class="field-narrow">Business date<input id="ov-date" type="date" value="${esc(date)}"></label><label class="field-branch">Active branch<select id="ov-branch">${bs.map(b=>`<option value="${esc(b.id)}" ${b.id===branchId?'selected':''}>${esc(b.name)}</option>`).join('')}</select></label></div></div>
   ${ovTabs}${ovBody}`);
 
   document.querySelectorAll('[data-ovtab]').forEach(b=>b.onclick=()=>{cafeState.ovTab=b.dataset.ovtab;navigate('cafe');});
@@ -3121,7 +3114,7 @@ async function realestateView(){
     <div class="panel section"><h2>Real Estate Finance & HR summary (${esc(period)})</h2><div class="grid">${metric('Rental & other revenue',peso(ov.financeSummary.revenueCentavos),'Posted accrual revenue')}${metric('Operating expenses',peso(ov.financeSummary.operatingExpensesCentavos),'OPEX 6100 / 6200 only')}${metric('CAPEX carrying assets',peso(totalCarrying),'Separate from OPEX')}${metric('Intercompany rent',peso(ov.financeSummary.intercompanyRevenueCentavos),'4200 elimination scope')}</div></div>`;
   }
 
-  shell(`${viewHead(activeSubLabel('realestate','Portfolio & Acquisitions'),'Properties, CAPEX & leases · sample data')}${periodHdr}${tabBar}${body}`);
+  shell(`${periodHdr}${tabBar}${body}`);
   document.querySelectorAll('[data-retab]').forEach(b=>b.onclick=()=>{reState.tab=b.dataset.retab;navigate('realestate');});
   document.querySelector('#re-period').onchange=e=>{if(e.target.value){reState.period=e.target.value;navigate('realestate');}};
 
@@ -3293,8 +3286,7 @@ async function holdingsView(){
     <div class="note">RDV Capital Management is organizationally under Holdings but remains a separate module and investor interface gated by explicit Capital / Investor role grants.</div>`;
   }
 
-  shell(`${viewHead(activeSubLabel('holdings','Overview & Group Performance'),'RAAN DAY VU HOLDINGS CORP. · sample data')}
-  <div class="panel mb-14"><label class="field-compact">Period (YYYY-MM)<input id="h-period" type="month" value="${esc(period)}"></label></div>${tabBar}${body}`);
+  shell(`<div class="panel mb-14"><label class="field-compact">Period (YYYY-MM)<input id="h-period" type="month" value="${esc(period)}"></label></div>${tabBar}${body}`);
   document.querySelectorAll('[data-htab]').forEach(b=>b.onclick=()=>{holdState.tab=b.dataset.htab;navigate('holdings');});
   document.querySelector('#h-period').onchange=e=>{if(e.target.value){holdState.period=e.target.value;navigate('holdings');}};
 
@@ -3433,7 +3425,7 @@ async function capitalView(){
     </div>`;
   }
 
-  shell(`${viewHead(activeSubLabel('capital','Overview & Analytics'),'Investor relations & verification · sample data')}${tabBar}${body}`);
+  shell(`${tabBar}${body}`);
   document.querySelectorAll('[data-ktab]').forEach(b=>b.onclick=()=>{capState.tab=b.dataset.ktab;navigate('capital');});
   document.querySelector('#cap-inbox-sel')?.addEventListener('change',e=>{capState.inboxInvId=e.target.value;navigate('capital');});
 
@@ -3524,7 +3516,7 @@ async function investorView(){
     </div>`;
   }
 
-  shell(`${viewHead(activeSubLabel('investor','My Portfolio'),`${p.investor.code} · ${p.investor.fullName} · authorized records only`)}${tabBar}${body}`);
+  shell(`${tabBar}${body}`);
   document.querySelectorAll('[data-itab]').forEach(b=>b.onclick=()=>{invState.tab=b.dataset.itab;navigate('investor');});
   document.querySelectorAll('[data-rep-view]').forEach(b=>b.onclick=()=>{invState.reportId=b.dataset.repView;navigate('investor');});
   document.querySelectorAll('[data-bul-int]').forEach(b=>b.onclick=async()=>{
@@ -3611,7 +3603,7 @@ async function customerView(){
     </div>`;
   }
 
-  shell(`${viewHead(activeSubLabel('customer','Intelligence & Segments'),'Marketing & Superadmin only · masked contacts')}${tabBar}${body}`);
+  shell(`${tabBar}${body}`);
   document.querySelectorAll('[data-ctab]').forEach(b=>b.onclick=()=>{custState.tab=b.dataset.ctab;navigate('customer');});
   document.querySelector('#crm-exp-form')?.addEventListener('submit',async e=>{
     e.preventDefault();const f=new FormData(e.target),p=document.querySelector('#crm-exp-msg');
@@ -3741,7 +3733,7 @@ async function rewardsView(){
     </div>`;
   }
 
-  shell(`${viewHead(activeSubLabel('rewards','Membership Card'),`${c.memberCode} · self-service membership`)}${tabBar}${body}`);
+  shell(`${tabBar}${body}`);
   document.querySelectorAll('[data-rtab]').forEach(b=>b.onclick=()=>{rewState.tab=b.dataset.rtab;navigate('rewards');});
   document.querySelector('#rew-otp-req')?.addEventListener('submit',async e=>{
     e.preventDefault();const f=new FormData(e.target);
@@ -3892,7 +3884,7 @@ async function opsView(){
     </div>`;
   }
 
-  shell(`${viewHead(activeSubLabel('ops','Outbox & Reconciliation'),'Superadmin platform reliability & readiness')}${tabBar}${body}`);
+  shell(`${tabBar}${body}`);
   document.querySelectorAll('[data-otab]').forEach(b=>b.onclick=()=>{opsState.tab=b.dataset.otab;opsState.msg='';navigate('ops');});
   document.querySelector('#ops-ob-filter')?.addEventListener('change',e=>{opsState.statusFilter=e.target.value;navigate('ops');});
   document.querySelector('#ops-process-btn')?.addEventListener('click',async()=>{
