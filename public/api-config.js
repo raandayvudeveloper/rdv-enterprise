@@ -33,9 +33,11 @@ function isLoopbackOrLan(hostname) {
 export function normalizeApiBase(raw) {
   const trimmed = String(raw || '').trim().replace(/\/+$/, '');
   if (!trimmed) return '';
+  const bareLan = /^(localhost|127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?(\/.*)?$/i;
+  const candidate = !trimmed.includes('://') && bareLan.test(trimmed) ? `http://${trimmed}` : trimmed;
   let u;
   try {
-    u = new URL(trimmed);
+    u = new URL(candidate);
   } catch {
     throw Error('Enter a valid URL (e.g. https://staging.example.com or http://192.168.1.50:3000)');
   }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import os from 'node:os';
 import {spawn} from 'node:child_process';
-import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
+import {mkdtemp,mkdir,readFile,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
@@ -158,6 +158,11 @@ test('LD3: RDV_LAN_DEV=1 serves /rdv-cafe-pos.apk from <RDV_DATA_DIR>/apk/app-de
   const cfg=await (await fetch(base+'/api/config')).json();
   assert.equal(cfg.lanDev,true);
   assert.equal(cfg.apkAvailable,true);
+  assert.equal(typeof cfg.apkUpdatedAt,'number');
+
+  const headRes=await fetch(base+'/rdv-cafe-pos.apk',{method:'HEAD'});
+  assert.equal(headRes.status,200);
+  assert.equal(Number(headRes.headers.get('content-length')),fakeApk.length);
 
   const apkRes=await fetch(base+'/rdv-cafe-pos.apk');
   assert.equal(apkRes.status,200);
@@ -165,6 +170,10 @@ test('LD3: RDV_LAN_DEV=1 serves /rdv-cafe-pos.apk from <RDV_DATA_DIR>/apk/app-de
   assert.ok((apkRes.headers.get('content-disposition')||'').includes('rdv-cafe-pos.apk'));
   const got=Buffer.from(await apkRes.arrayBuffer());
   assert.equal(got.equals(fakeApk),true);
+
+  const appJs=await readFile(join(process.cwd(),'public','app.js'),'utf8');
+  assert.ok(appJs.includes('navigator.serviceWorker.getRegistrations()'));
+  assert.ok(appJs.includes("const typedBase=(document.querySelector('#api-base-input')?.value||'').trim();"));
  }finally{
   srv.kill();
   await new Promise(r=>srv.once('exit',r));

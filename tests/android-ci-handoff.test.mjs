@@ -30,7 +30,9 @@ test('AC1: normalizeApiBase rejects unsafe protocols/public HTTP, accepts HTTPS 
  assert.equal(normalizeApiBase(''),'');
  assert.equal(normalizeApiBase(' https://staging.raandayvu.example/ '), 'https://staging.raandayvu.example');
  assert.equal(normalizeApiBase('http://192.168.1.44:3000/'), 'http://192.168.1.44:3000');
+ assert.equal(normalizeApiBase('192.168.1.44:3000'), 'http://192.168.1.44:3000');
  assert.equal(normalizeApiBase('http://localhost:3000'), 'http://localhost:3000');
+ assert.equal(normalizeApiBase('localhost:3000'), 'http://localhost:3000');
  assert.throws(()=>normalizeApiBase('javascript:alert(1)'));
  assert.throws(()=>normalizeApiBase('ftp://files.example.com'));
  assert.throws(()=>normalizeApiBase('http://public-unencrypted.example.com'));

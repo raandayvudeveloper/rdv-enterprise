@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased — Android APK LAN cleartext & sign-in UX fix
+## Unreleased — Android APK LAN cleartext & sign-in UX fix (b2)
 - Enabled `"cleartext": true` in `mobile-pos-android/capacitor.config.json` (`server`) so Android 9+ WebViews permit `http://<LAN-IP>:3000` requests during local Wi-Fi testing (disable for HTTPS production).
-- Updated `public/app.js` `api()` to parse responses via `r.text()` with a clear prompt when the APK calls same-origin static assets instead of a configured server URL, auto-open **Tablet / Staging Server URL** inside native builds when blank, update `#api-base-summary` live, and use `type="text" inputmode="url"`.
+- Disabled/unregistered Service Worker (`/sw.js`, bumped to `rdv-static-shell-v4`) and cleared cached shell assets inside native Capacitor builds (`window.Capacitor?.isNativePlatform?.()`) so bundled updates are never shadowed by stale SW cache.
+- Updated `public/api-config.js` (`normalizeApiBase`) to auto-prepend `http://` for bare private LAN/localhost hosts (e.g. `192.168.1.10:3000`) while keeping strict protocol rules intact.
+- Updated `public/app.js` `api()`, `login()` (`b2` build marker, auto-saving typed `#api-base-input` on submit, network error banner, `?v=<apkUpdatedAt>` download cache-buster, and `r.text()` JSON fallback).
+- Updated `src/server.mjs` (`RDV_LAN_DEV=1`) to support `HEAD /rdv-cafe-pos.apk`, expose `apkUpdatedAt` in `/api/config`, and log non-secret `[LAN]` request status lines.
 
 ## Unreleased — core governance slice (local demo only)
 - Entity changes require a request and approval by a different superadmin; stale requests (entity changed since request) and decided requests are rejected; all decisions audited.

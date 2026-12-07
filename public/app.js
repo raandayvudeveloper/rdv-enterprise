@@ -32,7 +32,13 @@ async function api(path,data){
   if(data!==undefined)headers['content-type']='application/json';
   const lanTok=getApiBase()&&getLanToken();
   if(lanTok)headers['authorization']='Bearer '+lanTok;
-  const r=await fetch(apiUrl(path),{method:data===undefined?'GET':'POST',credentials:'include',...(Object.keys(headers).length?{headers}:{}),...(data===undefined?{}:{body:JSON.stringify(data)})});
+  let r;
+  try{
+    r=await fetch(apiUrl(path),{method:data===undefined?'GET':'POST',credentials:'include',...(Object.keys(headers).length?{headers}:{}),...(data===undefined?{}:{body:JSON.stringify(data)})});
+  }catch(err){
+    if(getApiBase())throw Error(`Cannot reach ${getApiBase()} — verify both devices are on the same Wi-Fi and the PC LAN server is running.`);
+    throw err;
+  }
   const raw=await r.text();
   let j=null;
   try{j=raw?JSON.parse(raw):{};}catch{
@@ -93,18 +99,28 @@ function login(){
   const offlineBtn=cachedTerm?`<div class="panel my-8"><b>Offline POS Available</b><p class="muted my-6">Cached catalog: ${esc(cachedTerm.branchName)} (${esc(cachedTerm.snapshotId||'')}) · Queued sales: ${getOffQueue(cachedTerm.branchId).length} · Queued logs: ${getOffLogs(cachedTerm.branchId).length}</p><button type="button" id="boot-offline-pos">Continue in Offline POS Mode</button></div>`:'';
   const isNative=Boolean(window.Capacitor?.isNativePlatform?.());
   const serverCfgBox=`<details class="my-8"${isNative&&!getApiBase()?' open':''}><summary id="api-base-summary">Tablet / Staging Server URL (${esc(getApiBase()||'Same-origin')})</summary><form id="api-base-form" class="my-6"><label>Server Base URL (blank = same origin)<input id="api-base-input" type="text" inputmode="url" value="${esc(getApiBase())}" placeholder="https://staging.example.com or http://192.168.1.50:3000"></label><div class="row"><button type="submit" id="api-base-test">Save & Test Connection</button><button type="button" id="api-base-reset">Reset to Same-Origin</button></div><p id="api-base-msg" class="muted my-6"></p></form></details>`;
-  app.innerHTML=`<div class="login panel"><div class="brand"><div class="logo">rdv.</div><div><b>raan·day·vu</b><br><small>Enterprise System · 1.0 Local RC</small></div></div><h1>Sign in</h1><p class="muted">Local development accounts. No production data.</p><form id="login"><label>Demo account<select name="account">${['admin','admin2','marketing','gm','manager','cashier','kitchen','commissary','logistics','finance','hr','realestate','capital','employee','investor','customer'].map(x=>`<option>${x}</option>`).join('')}</select></label><label>Password<input name="password" type="password" required value="RDV-demo-only"></label><button class="primary" type="submit">Sign in to workspace</button><p id="error" class="error"></p></form><div id="lan-apk-slot"></div>${offlineBtn}${serverCfgBox}<div class="note">Use different accounts to test module access. Branch manager, cashier and kitchen are assigned to Ozamiz Main only.</div></div>`;
+  app.innerHTML=`<div class="login panel"><div class="brand"><div class="logo">rdv.</div><div><b>raan·day·vu</b><br><small>Enterprise System · 1.0 Local RC · b2</small></div></div><h1>Sign in</h1><p class="muted">Local development accounts. No production data.</p><form id="login"><label>Demo account<select name="account">${['admin','admin2','marketing','gm','manager','cashier','kitchen','commissary','logistics','finance','hr','realestate','capital','employee','investor','customer'].map(x=>`<option>${x}</option>`).join('')}</select></label><label>Password<input name="password" type="password" required value="RDV-demo-only"></label><button class="primary" type="submit">Sign in to workspace</button><p id="error" class="error"></p></form><div id="lan-apk-slot"></div>${offlineBtn}${serverCfgBox}<div class="note">Use different accounts to test module access. Branch manager, cashier and kitchen are assigned to Ozamiz Main only.</div></div>`;
   api('config').then(cfg=>{
     const slot=document.querySelector('#lan-apk-slot');
     if(slot&&cfg?.lanDev&&cfg?.apkAvailable){
       const originTxt=getApiBase()||window.location.origin;
-      slot.innerHTML=`<div class="panel my-8"><b>Android Tablet APK Ready (LAN Dev)</b><p class="muted my-6">Open <code>${esc(originTxt)}</code> in Chrome on your Android tablet to download & install, then configure Server URL to <code>${esc(originTxt)}</code>.</p><a class="badge purple" href="${esc((getApiBase()||'')+'/rdv-cafe-pos.apk')}" download="rdv-cafe-pos.apk">Download rdv-cafe-pos.apk</a></div>`;
+      const apkHref=(getApiBase()||'')+'/rdv-cafe-pos.apk'+(cfg.apkUpdatedAt?`?v=${encodeURIComponent(cfg.apkUpdatedAt)}`:'');
+      slot.innerHTML=`<div class="panel my-8"><b>Android Tablet APK Ready (LAN Dev)</b><p class="muted my-6">Open <code>${esc(originTxt)}</code> in Chrome on your Android tablet to download & install, then configure Server URL to <code>${esc(originTxt)}</code>.</p><a class="badge purple" href="${esc(apkHref)}" download="rdv-cafe-pos.apk">Download rdv-cafe-pos.apk</a></div>`;
     }
   }).catch(()=>{});
   document.querySelector('#login').onsubmit=async e=>{
     e.preventDefault();
-    try{const res=await api('login',Object.fromEntries(new FormData(e.target)));if(res?.lanToken)setLanToken(res.lanToken);await start();}
-    catch(err){document.querySelector('#error').textContent=err.message;}
+    try{
+      const typedBase=(document.querySelector('#api-base-input')?.value||'').trim();
+      if(typedBase&&typedBase!==getApiBase()){
+        const saved=setApiBase(typedBase);
+        const sum=document.querySelector('#api-base-summary');
+        if(sum)sum.textContent=`Tablet / Staging Server URL (${saved||'Same-origin'})`;
+      }
+      const res=await api('login',Object.fromEntries(new FormData(e.target)));
+      if(res?.lanToken)setLanToken(res.lanToken);
+      await start();
+    }catch(err){document.querySelector('#error').textContent=err.message;}
   };
   document.querySelector('#boot-offline-pos')?.addEventListener('click',()=>{
     if(!cachedTerm)return;
@@ -3607,7 +3623,15 @@ async function opsView(){
 
 async function start(){
   await offlineDb.init();
-  if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{});}
+  const isNativeCap=Boolean(window.Capacitor?.isNativePlatform?.());
+  if('serviceWorker' in navigator){
+    if(isNativeCap){
+      navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{});
+      if('caches' in window){caches.keys().then(ks=>ks.filter(k=>k.startsWith('rdv-static-shell')).forEach(k=>caches.delete(k))).catch(()=>{});}
+    }else{
+      navigator.serviceWorker.register('/sw.js').catch(()=>{});
+    }
+  }
   if(!window._rdvOnlineBound){
     window._rdvOnlineBound=true;
     window.addEventListener('online',async()=>{
