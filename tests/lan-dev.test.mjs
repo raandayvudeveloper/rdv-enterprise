@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import os from 'node:os';
 import {spawn} from 'node:child_process';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
@@ -130,6 +130,41 @@ test('LD2: Default server (without RDV_LAN_DEV=1) omits lanToken & rejects Beare
   const body=await lRes.json();
   assert.equal(body.lanToken,undefined);
   assert.equal((await fetch(base+'/api/me',{headers:{authorization:`Bearer ${ck}`}})).status,401);
+  assert.equal((await fetch(base+'/rdv-cafe-pos.apk')).status,401);
+  assert.equal(cfg.apkAvailable,undefined);
+ }finally{
+  srv.kill();
+  await new Promise(r=>srv.once('exit',r));
+  await rm(dir,{recursive:true,force:true});
+ }
+});
+
+test('LD3: RDV_LAN_DEV=1 serves /rdv-cafe-pos.apk from <RDV_DATA_DIR>/apk/app-debug.apk',async()=>{
+ const port=32038,lanIp=detectPrivateLanIp(),base=`http://${lanIp}:${port}`;
+ const dir=await mkdtemp(join(tmpdir(),'rdv-lan-apk-'));
+ await mkdir(join(dir,'apk'),{recursive:true});
+ const fakeApk=Buffer.from('PK\x03\x04RDV-TEST-APK');
+ await writeFile(join(dir,'apk','app-debug.apk'),fakeApk);
+ const srv=spawn(process.execPath,['src/server.mjs'],{
+  env:{...process.env,PORT:String(port),RDV_MODE:'demo',RDV_DATA_DIR:dir,RDV_LAN_DEV:'1'},
+  stdio:['ignore','pipe','pipe']
+ });
+ try{
+  await new Promise((resolve,reject)=>{
+   const t=setTimeout(()=>reject(Error('lan apk timeout')),5000);
+   srv.stdout.on('data',()=>{clearTimeout(t);resolve();});
+   srv.on('exit',()=>reject(Error('lan apk exited')));
+  });
+  const cfg=await (await fetch(base+'/api/config')).json();
+  assert.equal(cfg.lanDev,true);
+  assert.equal(cfg.apkAvailable,true);
+
+  const apkRes=await fetch(base+'/rdv-cafe-pos.apk');
+  assert.equal(apkRes.status,200);
+  assert.equal(apkRes.headers.get('content-type'),'application/vnd.android.package-archive');
+  assert.ok((apkRes.headers.get('content-disposition')||'').includes('rdv-cafe-pos.apk'));
+  const got=Buffer.from(await apkRes.arrayBuffer());
+  assert.equal(got.equals(fakeApk),true);
  }finally{
   srv.kill();
   await new Promise(r=>srv.once('exit',r));
