@@ -372,7 +372,8 @@ function shell(html){
   const crumb=subObj?`${modLabel} / ${subObj.label}`:`Enterprise / ${modLabel}`;
   const sideSub=modObj?modObj.name:'Enterprise System';
   const roleLabel=me.user.roles.map(r=>names[r]||r).join(' + ');
-  const initials=roleLabel.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'RD';
+  const roleWords=roleLabel.split(/\s+/).filter(Boolean);
+  const initials=roleLabel==='Superadmin'?'SA':(roleWords.length>=2?roleWords.slice(0,2).map(w=>w[0]).join(''):(roleWords[0]||'RD').slice(0,2)).toUpperCase();
   const scopeTxt=me.user.roles.includes('superadmin')?'Restricted workspace':(me.user.branchIds.length===1?me.user.branchIds[0]:`${me.user.branchIds.length} branches`);
   app.innerHTML=`<div class="shell${uiState.collapsed?' collapsed':''}${uiState.drawerOpen?' drawer-open':''}">
     <div class="side-backdrop" id="side-backdrop"></div>
