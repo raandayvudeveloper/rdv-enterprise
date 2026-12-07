@@ -23,7 +23,7 @@ input,select,textarea{display:block;width:100%;padding:9px;border:1px solid var(
 input.inline{display:inline-block;width:auto;min-width:160px;padding:6px 9px}
 label{font-size:12px;color:var(--muted);display:block;margin:10px 0}
 label input,label select,label textarea{margin-top:4px}
-h1{font-size:28px;letter-spacing:-0.8px;margin:0 0 4px}
+h1{font-size:24px;letter-spacing:-0.6px;margin:0 0 2px}
 h2{font-size:17px;margin:0 0 10px}
 h3{font-size:14px;margin:0 0 4px}
 .muted,small{color:var(--muted)}
@@ -61,11 +61,13 @@ h3{font-size:14px;margin:0 0 4px}
 .shell.collapsed .nav{justify-content:center;padding:10px 6px}
 .shell.collapsed .side-user{justify-content:center}
 .side-backdrop{display:none}
-.main{min-width:0;padding:22px 28px}
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px;border-bottom:1px solid var(--line);padding-bottom:13px}
+.main{min-width:0;padding:18px 28px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;border-bottom:1px solid var(--line);padding-bottom:12px}
 .top-left{display:flex;align-items:center;gap:10px;min-width:0}
 .top .row{flex-wrap:nowrap;gap:8px;flex-shrink:0}
 .top button{padding:7px 11px;font-size:13px}
+.view-head{margin:0 0 14px}
+.view-head p{margin:2px 0 0;font-size:13px}
 .page-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px}
 .kv-list{display:flex;flex-direction:column}
 .kv-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #ebeff4}
@@ -101,9 +103,10 @@ tr:last-child td{border-bottom:0}
 .kds-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin:14px 0}
 .kds-card{border:1px solid var(--line);border-top:4px solid var(--purple);background:#fff;border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px}
 .kds-card.warn{border-top-color:#d9822b}
-.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 18px;border-bottom:1px solid var(--line);padding-bottom:12px}
-.tabs button{padding:7px 13px;font-size:13px}
-.tabs button.active{background:var(--purple-soft);color:var(--purple);border-color:var(--purple)}
+.tabs{display:none;gap:6px;flex-wrap:wrap;margin:0 0 14px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.shell.collapsed .tabs{display:flex}
+.tabs button{padding:6px 11px;font-size:12.5px;font-weight:500}
+.tabs button.active{background:var(--purple-soft);color:var(--purple);border-color:#d9d3fb;font-weight:600}
 .checklist{display:grid;grid-template-columns:repeat(2,1fr);gap:4px}
 .checklist label{display:flex;gap:8px;align-items:center;margin:4px}
 .checklist input{width:auto;margin:0}
@@ -131,6 +134,7 @@ tr:last-child td{border-bottom:0}
 .right{margin-left:auto}
 @media(max-width:900px){
   .shell,.shell.collapsed{grid-template-columns:1fr}
+  .tabs{display:flex}
   .side{position:fixed;left:0;top:0;bottom:0;width:270px;height:100vh;z-index:120;transform:translateX(-100%);transition:transform .18s ease;box-shadow:0 12px 32px rgba(25,38,59,.18);border-right:1px solid var(--line)}
   .shell.drawer-open .side{transform:translateX(0)}
   .shell.drawer-open .side-backdrop{display:block;position:fixed;inset:0;background:rgba(25,38,59,.35);z-index:110}

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Simplified workspace headers & smart horizontal tab visibility (b4)
+- Removed redundant repeated module titles, ALL-CAPS pilot banners, and duplicate right-side CTAs across module views, displaying the active sub-section title cleanly to match the top breadcrumb.
+- Hid duplicate horizontal `.tabs` bars when the desktop sidebar dropdown is expanded, automatically surfacing compact `.tabs` when the sidebar is minimized (`.shell.collapsed`) or on mobile/tablet (`<= 900px`).
+
 ## Unreleased — Collapsible sidebar, module dropdowns & PDF-aligned Brand workspace (b3)
 - Added minimizable desktop sidebar (`#sidebar-toggle` / `#top-sidebar-toggle`, persisted in `localStorage` as `rdv_sidebar_collapsed`) and mobile/tablet slide-over navigation drawer in `public/style.css` & `public/app.js`.
 - Added role-filtered expandable dropdown sub-menus (`[data-menu-toggle]`, `.subnav`) for every module and Administration view in the sidebar, plus bottom user identity card and hierarchical breadcrumb.
