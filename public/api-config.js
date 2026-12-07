@@ -1,4 +1,25 @@
 const STORAGE_KEY = 'rdv_api_base';
+const TOKEN_KEY = 'rdv_lan_token';
+let memLanToken = '';
+
+export function getLanToken() {
+  if (memLanToken) return memLanToken;
+  try {
+    return sessionStorage.getItem(TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setLanToken(tok) {
+  const clean = typeof tok === 'string' ? tok.trim() : '';
+  memLanToken = clean;
+  try {
+    if (!clean) sessionStorage.removeItem(TOKEN_KEY);
+    else sessionStorage.setItem(TOKEN_KEY, clean);
+  } catch {}
+  return clean;
+}
 
 function isLoopbackOrLan(hostname) {
   const h = String(hostname || '').toLowerCase();

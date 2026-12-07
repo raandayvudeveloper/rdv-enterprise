@@ -17,9 +17,10 @@ This Capacitor 6 workspace wraps the offline-capable **RDV Cafe POS** static web
    npm run cap:configure
    ```
    This copies `RdvBluetoothPrinterPlugin.java`, registers `RdvBluetoothPrinterPlugin.class` in `MainActivity.java`, and adds Android 12+ Bluetooth permissions to `AndroidManifest.xml`.
-3. Configure the Staging / LAN Server URL:
-   - In **RDV Cafe POS** Sign In screen, expand **Tablet / Staging Server URL**, enter your HTTPS Staging (or LAN `http://192.168.x.x:3000`) backend URL, and tap **Save & Test Connection**.
-   - On the server side for cross-origin APK requests, pass `RDV_ALLOWED_ORIGINS=https://localhost` (`androidScheme: "https"`).
+3. Configure the Wi-Fi LAN or Staging Server URL:
+   - To test over office Wi-Fi against your PC: run `npm run dev:lan` (from the root `rdv-enterprise` folder), allow Node.js on your private Windows Firewall prompt if shown, and note the printed `http://<YOUR-PC-IP>:3000` URL.
+   - In **RDV Cafe POS** Sign In screen on the tablet, expand **Tablet / Staging Server URL**, enter `http://<YOUR-PC-IP>:3000` (for LAN test) or your HTTPS Staging URL, and tap **Save & Test Connection**.
+   - `capacitor.config.json` uses `"androidScheme": "http"` so the bundled Android WebView can test both office Wi-Fi `http://<LAN-IP>:3000` servers and future HTTPS Staging servers cleanly.
 4. Build the debug APK (`npm run apk:debug` or GitHub Actions `.github/workflows/ci-and-apk.yml`):
    ```sh
    npm run apk:debug

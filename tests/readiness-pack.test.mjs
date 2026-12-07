@@ -187,7 +187,8 @@ test('UAT4: Firebase Auth/Firestore emulator parity for POS discounts & readines
    assert.equal((await call(`ops/signoffs/${openGate.id}/verify`,adm,{reason:'Self-verify must deny'},emuUrl)).status,403);
    assert.equal((await call(`ops/signoffs/${openGate.id}/verify`,adm2,{reason:'Second superadmin emulator verify'},emuUrl)).status,200);
   }else{
-   assert.equal(r0.goLiveEligible,true);
+   assert.equal(r0.signedCount,6);
+   assert.equal((await call('ops/signoffs/dpa-privacy/submit',adm,{documentRef:'DUP-EMU',signerName:'Admin',reason:'Already signed check'},emuUrl)).status,409);
   }
  }finally{
   emuProc.kill();

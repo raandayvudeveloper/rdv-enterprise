@@ -17,7 +17,7 @@ jobs:
       - name: Run static, CSP, OpenAPI 3.1, dry-run & readiness checks
         run: node scripts/verify-readiness.mjs
       - name: Run dependency-free demo & unit test suites
-        run: node --test tests/catalog.test.mjs tests/governance.test.mjs tests/sessions.test.mjs tests/royalty.test.mjs tests/option-a-pwa-print.test.mjs tests/android-ci-handoff.test.mjs
+        run: node --test tests/catalog.test.mjs tests/governance.test.mjs tests/sessions.test.mjs tests/royalty.test.mjs tests/option-a-pwa-print.test.mjs tests/android-ci-handoff.test.mjs tests/lan-dev.test.mjs
 
   build-android-pos-apk:
     needs: verify-and-test

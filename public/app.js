@@ -1,4 +1,4 @@
-import {getApiBase,setApiBase,apiUrl} from './api-config.js';
+import {getApiBase,setApiBase,apiUrl,getLanToken,setLanToken} from './api-config.js';
 import {btPrinter} from './bt-printer.js';
 import {offlineDb} from './offline-db.js';
 
@@ -28,7 +28,11 @@ const manilaTime=iso=>iso?new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila
 const elapsedMin=iso=>iso?Math.max(0,Math.floor((Date.now()-Date.parse(iso))/60000)):0;
 
 async function api(path,data){
-  const r=await fetch(apiUrl(path),{method:data===undefined?'GET':'POST',credentials:'include',...(data===undefined?{}:{headers:{'content-type':'application/json'},body:JSON.stringify(data)})});
+  const headers={};
+  if(data!==undefined)headers['content-type']='application/json';
+  const lanTok=getApiBase()&&getLanToken();
+  if(lanTok)headers['authorization']='Bearer '+lanTok;
+  const r=await fetch(apiUrl(path),{method:data===undefined?'GET':'POST',credentials:'include',...(Object.keys(headers).length?{headers}:{}),...(data===undefined?{}:{body:JSON.stringify(data)})});
   const j=await r.json();
   if(!r.ok)throw Error(j.error||'Request failed');
   return j;
@@ -85,7 +89,7 @@ function login(){
   app.innerHTML=`<div class="login panel"><div class="brand"><div class="logo">rdv.</div><div><b>raan·day·vu</b><br><small>Enterprise System · 1.0 Local RC</small></div></div><h1>Sign in</h1><p class="muted">Local development accounts. No production data.</p><form id="login"><label>Demo account<select name="account">${['admin','admin2','marketing','gm','manager','cashier','kitchen','commissary','logistics','finance','hr','realestate','capital','employee','investor','customer'].map(x=>`<option>${x}</option>`).join('')}</select></label><label>Password<input name="password" type="password" required value="RDV-demo-only"></label><button class="primary" type="submit">Sign in to workspace</button><p id="error" class="error"></p></form>${offlineBtn}${serverCfgBox}<div class="note">Use different accounts to test module access. Branch manager, cashier and kitchen are assigned to Ozamiz Main only.</div></div>`;
   document.querySelector('#login').onsubmit=async e=>{
     e.preventDefault();
-    try{await api('login',Object.fromEntries(new FormData(e.target)));await start();}
+    try{const res=await api('login',Object.fromEntries(new FormData(e.target)));if(res?.lanToken)setLanToken(res.lanToken);await start();}
     catch(err){document.querySelector('#error').textContent=err.message;}
   };
   document.querySelector('#boot-offline-pos')?.addEventListener('click',()=>{
@@ -123,8 +127,8 @@ function shell(html){
     return ms.length?`<div class="group">${esc(g)}</div>${ms.map(m=>`<button class="nav ${view===m.id?'active':''}" data-view="${esc(m.id)}">${symbols[m.id]||'•'} &nbsp; ${esc(m.name)}</button>`).join('')}`:'';
   }).join('')}${me.user.roles.includes('superadmin')?`<div class="group">Administration</div><button class="nav ${view==='governance'?'active':''}" data-view="governance">Governance</button><button class="nav ${view==='ops'?'active':''}" data-view="ops">Operations</button><button class="nav ${view==='audit'?'active':''}" data-view="audit">Audit trail</button>`:''}</aside><main class="main"><div class="top"><span class="muted">Enterprise / ${esc(crumb)}</span><div class="row"><span class="pill">${esc(me.mode)} · local</span><b>${esc(me.user.roles.map(r=>names[r]||r).join(' + '))}</b><button id="logout">Sign out</button><button id="revoke-all">Sign out everywhere</button></div></div>${html}<div class="footer">RDV Enterprise · 1.0 Local RC · Local development records only · No live integrations</div></main></div>`;
   document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>navigate(b.dataset.view));
-  document.querySelector('#logout').onclick=async()=>{await api('logout',{});me=null;login();};
-  document.querySelector('#revoke-all').onclick=async()=>{await api('sessions/revoke-all',{});me=null;login();};
+  document.querySelector('#logout').onclick=async()=>{try{await api('logout',{});}finally{setLanToken('');me=null;login();}};
+  document.querySelector('#revoke-all').onclick=async()=>{try{await api('sessions/revoke-all',{});}finally{setLanToken('');me=null;login();}};
 }
 
 async function navigate(v){
