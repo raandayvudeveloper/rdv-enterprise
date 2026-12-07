@@ -1,0 +1,17 @@
+node_modules/
+mobile-pos-android/node_modules/
+mobile-pos-android/www/
+mobile-pos-android/android/
+.local/
+.env
+.env.*
+!.env.example
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+auth-debug.log
+*-debug.log
+*.log
+*.apk
+.firebase/
+*service-account*.json

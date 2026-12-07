@@ -1,0 +1,6 @@
+itemId,name,type,unit,priceCentavos
+espresso-beans,Espresso beans,ingredient,g,0
+paper-cup-12oz,Paper cup (12 oz),packaging,pc,0
+lid,Lid,packaging,pc,0
+hot-americano,Hot Americano,finished,pc,12000
+iced-americano,Iced Americano,finished,pc,13000

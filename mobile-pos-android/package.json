@@ -1,0 +1,19 @@
+{
+  "name": "rdv-cafe-pos-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "RAAN DAY VU (RDV) Offline Tablet Cafe POS & 58mm Bluetooth Printer Capacitor Shell",
+  "type": "module",
+  "scripts": {
+    "sync:web": "node scripts/sync-web.mjs",
+    "cap:add": "npm run sync:web && npx cap add android",
+    "cap:configure": "node scripts/configure-android.mjs",
+    "cap:sync": "npm run sync:web && npx cap sync android",
+    "apk:debug": "npm run cap:sync && npm run cap:configure && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/cli": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  }
+}

@@ -1,0 +1,50 @@
+
+> rdv-enterprise@0.1.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: customer intelligence exclusively Marketing and Superadmin
+ok 1 - customer intelligence exclusively Marketing and Superadmin
+  ---
+  duration_ms: 1.046372
+  type: 'test'
+  ...
+# Subtest: manager sees one assigned store; GM sees ten
+ok 2 - manager sees one assigned store; GM sees ten
+  ---
+  duration_ms: 1.356529
+  type: 'test'
+  ...
+# Subtest: investor only sees investor portal
+ok 3 - investor only sees investor portal
+  ---
+  duration_ms: 0.142159
+  type: 'test'
+  ...
+# Subtest: royalties cannot be backdated or invalid
+ok 4 - royalties cannot be backdated or invalid
+  ---
+  duration_ms: 14.656438
+  type: 'test'
+  ...
+# Subtest: future version preserves baseline and independent split
+ok 5 - future version preserves baseline and independent split
+  ---
+  duration_ms: 0.261575
+  type: 'test'
+  ...
+# Subtest: local API denies cross-scope access and records version/audit
+ok 6 - local API denies cross-scope access and records version/audit
+  ---
+  duration_ms: 207.082409
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 266.874632

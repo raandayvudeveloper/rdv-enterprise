@@ -1,0 +1,12 @@
+# Acceptance gates (planned unless noted)
+
+- V0.1 six tests: customer intelligence role gate, manager/GM scope, investor launcher scope, invalid/backdated royalty rejection, version history, local API denial and audit. Run npm test.
+- Core: unauthorized direct API/document/export denied; revoked grant denies active session; cross-tenant IDs and files denied; role change audited; independent employer scopes; privileged MFA. Emulator rules tests before cloud.
+- Royalty: Danao 3%+4% on P1m = P70k; next approved 2%+1% = P30k only from effective date; old report unchanged; exempt branch explicitly selected; no missing recipient accepted for actual posting.
+- POS/BOM: 10 Hot Americanos consumes 200g and 10 cups/lids exactly once under retries; correct iced/dine-in modifiers; preproduction no duplicate; refund physically unrecoverable does not restore; offline replay and out-of-order event tested.
+- Procurement: branch cannot edit balance/BOM/price/supplier/threshold through API; lettuce request allowed under policy; exclusive SKU outside sourcing denied unless central exception; supply order ETA notice, partial receipt, disputed stock, duplicate POD, invoice matched. 15kg available vs 20kg theoretical flags 5kg gap; evidence review not automatic accusation.
+- Accounting: every journal balanced, separate entities, closed period blocked, reversal audited, no duplicate expense/payroll; no-receipt reason, approval and tax review; advance liquidation avoids double expense; standalone vs controlled consolidation correct.
+- HR: clock photo access scoped; no camera default face recognition; break/overnight and correction handling; rendered vs approved hours; central/local/external payroll employer approval; KPI template edits sync future assignment, preserve published past evaluation; employee self only.
+- Capital: one investor multiple entities, unauthorized other investment/report denied; approved publication snapshot; private replies invisible to other investors; interest not commitment; payment verification and compliance gate.
+- Loyalty: phone OTP rate limits, replay protection, only verified earn/redeem; refunds reverse once; redemption race cannot overspend; cross-branch settlement; GM/manager denied Customer Intelligence API/exports; cashier narrow lookup; consent, opt-out, deletion/retention policy.
+- Operations: load tests realistic peak, offline recovery, failed jobs reconciled, backup restore demonstrated, logs redact PII, permissions tested in actual staging, regulatory/business signoffs before replacing production systems.

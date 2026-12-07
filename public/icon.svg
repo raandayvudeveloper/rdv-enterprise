@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <rect width="128" height="128" rx="24" fill="#19263b"/>
+  <rect x="20" y="94" width="88" height="10" rx="5" fill="#6358d9"/>
+  <text x="64" y="74" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="40" font-weight="800" fill="#ffffff" text-anchor="middle" letter-spacing="-2">RDV</text>
+</svg>

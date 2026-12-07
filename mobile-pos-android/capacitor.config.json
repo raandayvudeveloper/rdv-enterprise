@@ -1,0 +1,11 @@
+{
+  "appId": "com.raandayvu.pos",
+  "appName": "RDV Cafe POS",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

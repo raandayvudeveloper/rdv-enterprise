@@ -1,0 +1,11 @@
+.git
+.local
+node_modules
+tests
+samples
+*.log
+.env
+.env.*
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
