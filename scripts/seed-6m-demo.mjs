@@ -196,8 +196,9 @@ export async function seedSixMonths({mode='demo',dataDir='.local'}={}){
      timesheets.push({
       id:tsId,employeeId:e.id,employeeCode:e.code,employeeName:e.name,
       employerEntityId:ent.id,workplaceId:e.workplaceId,period:month,periodStart,periodEnd,
+      scheduledMinutes:regMin,renderedMinutes:regMin,approvedLeaveMinutes:0,suggestedOtMinutes:otMin,
       regularMinutes:regMin,otMinutes:otMin,approvedRegularMinutes:regMin,approvedOtMinutes:otMin,
-      status:'approved',approvedBy:'hr',approvedAt:`${month}-24T17:00:00.000Z`
+      status:'approved',approvedBy:'hr',approvedAt:`${month}-24T17:00:00.000Z`,updatedAt:`${month}-24T17:00:00.000Z`,updatedBy:'hr'
      });
      lines.push(computePayrollLine(e,regMin,otMin));
     }

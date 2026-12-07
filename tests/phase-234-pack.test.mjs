@@ -35,6 +35,14 @@ test('P234-1: seedSixMonths generates 6 months of sales, expenses, commissary, l
   assert.equal(second.ok,true);
   assert.equal(second.counts.employees,first.counts.employees);
   assert.equal(second.counts.glJournals,first.counts.glJournals);
+
+  const prevDir=process.env.RDV_DATA_DIR;
+  process.env.RDV_DATA_DIR=dir;
+  const st=await openStore('demo');
+  if(prevDir===undefined)delete process.env.RDV_DATA_DIR;else process.env.RDV_DATA_DIR=prevDir;
+  const tsList=await st.list('timesheets');
+  assert.equal(tsList.length,780);
+  assert.ok(tsList.every(t=>typeof t.updatedAt==='string'&&t.updatedAt.length>=20),'Every seeded timesheet must include updatedAt');
  }finally{
   await rm(dir,{recursive:true,force:true});
  }
