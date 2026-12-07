@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Collapsible sidebar, module dropdowns & PDF-aligned Brand workspace (b3)
+- Added minimizable desktop sidebar (`#sidebar-toggle` / `#top-sidebar-toggle`, persisted in `localStorage` as `rdv_sidebar_collapsed`) and mobile/tablet slide-over navigation drawer in `public/style.css` & `public/app.js`.
+- Added role-filtered expandable dropdown sub-menus (`[data-menu-toggle]`, `.subnav`) for every module and Administration view in the sidebar, plus bottom user identity card and hierarchical breadcrumb.
+- Refactored `Brand & Franchising` into PDF-aligned tabs (`Network overview`, `Branch directory`, `Royalty matrix & changes`, `Royalty calculations`, `Billing & settlements`, `Rate history`) and bumped `public/sw.js` to `rdv-static-shell-v5`.
+
 ## Unreleased — Android APK LAN cleartext & sign-in UX fix (b2)
 - Enabled `"cleartext": true` in `mobile-pos-android/capacitor.config.json` (`server`) so Android 9+ WebViews permit `http://<LAN-IP>:3000` requests during local Wi-Fi testing (disable for HTTPS production).
 - Disabled/unregistered Service Worker (`/sw.js`, bumped to `rdv-static-shell-v4`) and cleared cached shell assets inside native Capacitor builds (`window.Capacitor?.isNativePlatform?.()`) so bundled updates are never shadowed by stale SW cache.

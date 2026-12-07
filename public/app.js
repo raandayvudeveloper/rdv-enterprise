@@ -16,9 +16,11 @@ let custState={tab:'overview',exportPreview:null};
 let rewState={tab:'card',otpChallengeId:'',demoOtp:'',lastQr:null,msg:'',orderBranchId:'ozamiz-main',bag:[],pickupNote:''};
 let commState={tab:'overview',branchId:''};
 let logState={tab:'dispatch',dispatchId:''};
-let brandState={month:'2026-11',msg:''};
+let brandState={tab:'overview',month:'2026-11',msg:''};
 let govState={challengeId:'',code:'',msg:''};
 let opsState={tab:'outbox',statusFilter:'all',inspectAtt:null,msg:''};
+let uiState={collapsed:(()=>{try{return localStorage.getItem('rdv_sidebar_collapsed')==='1';}catch{return false;}})(),drawerOpen:false,openMenus:new Set()};
+const saveCollapsed=v=>{uiState.collapsed=Boolean(v);try{localStorage.setItem('rdv_sidebar_collapsed',uiState.collapsed?'1':'0');}catch{}};
 
 const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const peso=c=>'₱'+(c/100).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -99,7 +101,7 @@ function login(){
   const offlineBtn=cachedTerm?`<div class="panel my-8"><b>Offline POS Available</b><p class="muted my-6">Cached catalog: ${esc(cachedTerm.branchName)} (${esc(cachedTerm.snapshotId||'')}) · Queued sales: ${getOffQueue(cachedTerm.branchId).length} · Queued logs: ${getOffLogs(cachedTerm.branchId).length}</p><button type="button" id="boot-offline-pos">Continue in Offline POS Mode</button></div>`:'';
   const isNative=Boolean(window.Capacitor?.isNativePlatform?.());
   const serverCfgBox=`<details class="my-8"${isNative&&!getApiBase()?' open':''}><summary id="api-base-summary">Tablet / Staging Server URL (${esc(getApiBase()||'Same-origin')})</summary><form id="api-base-form" class="my-6"><label>Server Base URL (blank = same origin)<input id="api-base-input" type="text" inputmode="url" value="${esc(getApiBase())}" placeholder="https://staging.example.com or http://192.168.1.50:3000"></label><div class="row"><button type="submit" id="api-base-test">Save & Test Connection</button><button type="button" id="api-base-reset">Reset to Same-Origin</button></div><p id="api-base-msg" class="muted my-6"></p></form></details>`;
-  app.innerHTML=`<div class="login panel"><div class="brand"><div class="logo">rdv.</div><div><b>raan·day·vu</b><br><small>Enterprise System · 1.0 Local RC · b2</small></div></div><h1>Sign in</h1><p class="muted">Local development accounts. No production data.</p><form id="login"><label>Demo account<select name="account">${['admin','admin2','marketing','gm','manager','cashier','kitchen','commissary','logistics','finance','hr','realestate','capital','employee','investor','customer'].map(x=>`<option>${x}</option>`).join('')}</select></label><label>Password<input name="password" type="password" required value="RDV-demo-only"></label><button class="primary" type="submit">Sign in to workspace</button><p id="error" class="error"></p></form><div id="lan-apk-slot"></div>${offlineBtn}${serverCfgBox}<div class="note">Use different accounts to test module access. Branch manager, cashier and kitchen are assigned to Ozamiz Main only.</div></div>`;
+  app.innerHTML=`<div class="login panel"><div class="brand"><div class="logo">rdv.</div><div><b>raan·day·vu</b><br><small>Enterprise System · 1.0 Local RC · b3</small></div></div><h1>Sign in</h1><p class="muted">Local development accounts. No production data.</p><form id="login"><label>Demo account<select name="account">${['admin','admin2','marketing','gm','manager','cashier','kitchen','commissary','logistics','finance','hr','realestate','capital','employee','investor','customer'].map(x=>`<option>${x}</option>`).join('')}</select></label><label>Password<input name="password" type="password" required value="RDV-demo-only"></label><button class="primary" type="submit">Sign in to workspace</button><p id="error" class="error"></p></form><div id="lan-apk-slot"></div>${offlineBtn}${serverCfgBox}<div class="note">Use different accounts to test module access. Branch manager, cashier and kitchen are assigned to Ozamiz Main only.</div></div>`;
   api('config').then(cfg=>{
     const slot=document.querySelector('#lan-apk-slot');
     if(slot&&cfg?.lanDev&&cfg?.apkAvailable){
@@ -154,13 +156,293 @@ function login(){
   });
 }
 
+function getModuleMenu(modId){
+  const roles=me?.user?.roles||[];
+  const central=roles.some(r=>['superadmin','commissary'].includes(r));
+  const sells=roles.some(r=>['manager','cashier'].includes(r));
+  const isManager=roles.includes('manager');
+  const isKitchenOnly=roles.includes('kitchen')&&!sells&&!roles.includes('gm')&&!roles.includes('superadmin');
+  const isAdminOrGm=!sells&&roles.some(r=>['gm','superadmin'].includes(r));
+  const canCompare=roles.includes('gm')||roles.includes('superadmin');
+  const canMenuEng=isManager||canCompare;
+  const isHrAdmin=roles.includes('superadmin')||roles.includes('hr');
+  if(modId==='brand')return [
+    {tab:'overview',label:'Network overview'},
+    {tab:'branches',label:'Branch directory'},
+    {tab:'royalty',label:'Royalty matrix & changes'},
+    {tab:'statements',label:'Royalty calculations'},
+    {tab:'settlements',label:'Billing & settlements'},
+    {tab:'history',label:'Rate history'}
+  ];
+  if(modId==='holdings')return [
+    {tab:'overview',label:'Overview & Group Performance'},
+    {tab:'entities',label:'Entities & Branch Equity'},
+    {tab:'capital',label:'Capital & Intercompany'},
+    {tab:'dividends',label:'Dividends & Valuations'},
+    {tab:'gov',label:'Shareholders & Capital Link'}
+  ];
+  if(modId==='capital')return [
+    {tab:'overview',label:'Overview & Analytics'},
+    {tab:'registry',label:'Investors & Import'},
+    {tab:'investments',label:'Investments & Verification'},
+    {tab:'reports',label:'Reports & Bulletins'},
+    {tab:'inbox',label:'Private Inbox'}
+  ];
+  if(modId==='customer')return [
+    {tab:'overview',label:'Intelligence & Segments'},
+    {tab:'members',label:'Directory & Audited Export'},
+    {tab:'policies',label:'Versioned Loyalty Rules'},
+    {tab:'campaigns',label:'Opt-Out Campaigns'},
+    {tab:'fraud',label:'Fraud, Support & Settlements'}
+  ];
+  if(modId==='finance')return [
+    {tab:'overview',label:'Overview & Consolidation'},
+    {tab:'entries',label:'Income & Expenses'},
+    {tab:'petty',label:'Petty Cash & Advances'},
+    {tab:'apar',label:'AP / AR & Billing'},
+    {tab:'gl',label:'GL, Trial Balance & Close'},
+    {tab:'budgets',label:'Budgets, Bank Rec & Forecast'},
+    {tab:'assets',label:'Assets & Recurring'},
+    {tab:'compliance',label:'Cutover & Compliance'}
+  ];
+  if(modId==='hr')return [
+    {tab:'overview',label:'Overview & Policies'},
+    {tab:'directory',label:'Directory & Schedules'},
+    {tab:'kiosk',label:'Attendance & Kiosk'},
+    {tab:'timesheets',label:'Timesheets & Requests'},
+    {tab:'payroll',label:'Payroll & Finance Link'},
+    {tab:'kpi',label:'KPI Templates & Reviews'},
+    ...(isHrAdmin?[{tab:'recruit',label:'Recruitment & Analytics'}]:[])
+  ];
+  if(modId==='commissary')return [
+    {tab:'overview',label:'Overview & Stock Health'},
+    {tab:'replenish',label:'Replenishment & Orders'},
+    {tab:'policies',label:'SKU Policies & Suppliers'},
+    {tab:'batches',label:'Production Batches'},
+    {tab:'evidence',label:'Waste & Local Procurement'},
+    {tab:'compliance',label:'Compliance & Cases'}
+  ];
+  if(modId==='logistics')return [
+    {tab:'dispatch',label:'Overview & Dispatch Board'},
+    {tab:'deliveries',label:'Active Deliveries & POD'},
+    {tab:'fleet',label:'Fleet & Route Rates'},
+    {tab:'gps',label:'GPS Tracking'},
+    {tab:'billing',label:'Disputes & Billing'}
+  ];
+  if(modId==='realestate')return [
+    {tab:'portfolio',label:'Portfolio & Acquisitions'},
+    {tab:'construction',label:'Construction & CAPEX'},
+    {tab:'leases',label:'Leases & Rent Billing'},
+    {tab:'maint',label:'Maintenance & Permits'},
+    {tab:'links',label:'Finance & HR Links'}
+  ];
+  if(modId==='cafe'){
+    if(isKitchenOnly)return [{tab:'kds',label:'Kitchen / Bar Display'}];
+    if(isAdminOrGm)return [
+      {tab:'overview',label:'Branch Oversight'},
+      {tab:'compare',label:'Multi-Store Comparison'},
+      {tab:'tables',label:'Tables & Waitlist'},
+      {tab:'checklists',label:'Checklists'},
+      {tab:'menueng',label:'Menu & Forecast'}
+    ];
+    return [
+      {tab:'pos',label:'POS Terminal'},
+      {tab:'tickets',label:'Open Tickets'},
+      {tab:'receipts',label:'Receipts & Refunds'},
+      {tab:'kds',label:'Kitchen / Bar Display'},
+      {tab:'tables',label:'Tables & Waitlist'},
+      {tab:'checklists',label:'Checklists'},
+      ...(canMenuEng?[{tab:'menueng',label:'Menu & Forecast'}]:[]),
+      ...(canCompare?[{tab:'compare',label:'Multi-Store Comparison'}]:[]),
+      {tab:'close',label:'Daily Close & Journal'},
+      {tab:'att',label:'Attendance Kiosk'}
+    ];
+  }
+  if(modId==='catalog'){
+    const canExceptions=central||roles.some(r=>['gm','manager','finance'].includes(r));
+    return [
+      {tab:'#cat-items',label:'Items & Recipes'},
+      {tab:'#cat-balances',label:'Stock Balances & Recon'},
+      ...(canExceptions?[{tab:'#cat-exceptions',label:'Operational Exceptions'}]:[]),
+      ...(central?[{tab:'#cat-central',label:'Counts & Drafts'}]:[]),
+      ...(sells?[{tab:'#cat-branch',label:'Branch Submissions'}]:[])
+    ];
+  }
+  if(modId==='people')return [
+    {tab:'dashboard',label:'My Dashboard'},
+    {tab:'kpis',label:'My KPIs'},
+    {tab:'attendance',label:'My Attendance & Schedule'},
+    {tab:'requests',label:'My Hours & Requests'},
+    {tab:'payslips',label:'My Payslips'}
+  ];
+  if(modId==='investor')return [
+    {tab:'portfolio',label:'My Portfolio'},
+    {tab:'dist',label:'Distributions'},
+    {tab:'reports',label:'Published Reports'},
+    {tab:'opp',label:'Opportunities'},
+    {tab:'msgs',label:'Private Messages'}
+  ];
+  if(modId==='rewards')return [
+    {tab:'card',label:'Membership Card'},
+    {tab:'order',label:'Order & Pickup'},
+    {tab:'redeem',label:'Redeem Rewards'},
+    {tab:'activity',label:'Points Activity'},
+    {tab:'offers',label:'Promotions'},
+    {tab:'support',label:'Support & Alerts'},
+    {tab:'privacy',label:'Preferences & Privacy'}
+  ];
+  if(modId==='ops')return [
+    {tab:'outbox',label:'Outbox & Reconciliation'},
+    {tab:'attachments',label:'Private Attachments Vault'},
+    {tab:'openapi',label:'OpenAPI 3.1 Contract'},
+    {tab:'readiness',label:'Readiness & Signoffs'}
+  ];
+  return [];
+}
+
+function getActiveSubTab(modId){
+  const roles=me?.user?.roles||[];
+  const sells=roles.some(r=>['manager','cashier'].includes(r));
+  const isKitchenOnly=roles.includes('kitchen')&&!sells&&!roles.includes('gm')&&!roles.includes('superadmin');
+  const isAdminOrGm=!sells&&roles.some(r=>['gm','superadmin'].includes(r));
+  if(modId==='brand')return brandState.tab;
+  if(modId==='holdings')return holdState.tab;
+  if(modId==='capital')return capState.tab;
+  if(modId==='customer')return custState.tab;
+  if(modId==='finance')return finState.tab;
+  if(modId==='hr')return hrState.tab;
+  if(modId==='commissary')return commState.tab;
+  if(modId==='logistics')return logState.tab;
+  if(modId==='realestate')return reState.tab;
+  if(modId==='cafe')return isKitchenOnly?'kds':(isAdminOrGm?cafeState.ovTab:cafeState.tab);
+  if(modId==='people')return peopleState.tab;
+  if(modId==='investor')return invState.tab;
+  if(modId==='rewards')return rewState.tab;
+  if(modId==='ops')return opsState.tab;
+  return '';
+}
+
+async function applyModuleSubTab(modId,tabKey){
+  const roles=me?.user?.roles||[];
+  const sells=roles.some(r=>['manager','cashier'].includes(r));
+  const isAdminOrGm=!sells&&roles.some(r=>['gm','superadmin'].includes(r));
+  uiState.openMenus.add(modId);
+  uiState.drawerOpen=false;
+  if(modId==='catalog'&&String(tabKey).startsWith('#')){
+    if(view!=='catalog')await navigate('catalog');
+    else{
+      const sh=document.querySelector('.shell');
+      if(sh)sh.classList.remove('drawer-open');
+    }
+    document.querySelector(tabKey)?.scrollIntoView({behavior:'smooth',block:'start'});
+    return;
+  }
+  if(modId==='brand')brandState.tab=tabKey;
+  else if(modId==='holdings')holdState.tab=tabKey;
+  else if(modId==='capital')capState.tab=tabKey;
+  else if(modId==='customer')custState.tab=tabKey;
+  else if(modId==='finance')finState.tab=tabKey;
+  else if(modId==='hr')hrState.tab=tabKey;
+  else if(modId==='commissary')commState.tab=tabKey;
+  else if(modId==='logistics')logState.tab=tabKey;
+  else if(modId==='realestate')reState.tab=tabKey;
+  else if(modId==='cafe'){if(isAdminOrGm)cafeState.ovTab=tabKey;else cafeState.tab=tabKey;}
+  else if(modId==='people')peopleState.tab=tabKey;
+  else if(modId==='investor')invState.tab=tabKey;
+  else if(modId==='rewards')rewState.tab=tabKey;
+  else if(modId==='ops')opsState.tab=tabKey;
+  await navigate(modId);
+}
+
+function renderNavItem(id,icon,label){
+  const items=getModuleMenu(id);
+  const isActiveMod=view===id;
+  const isOpen=uiState.openMenus.has(id);
+  const activeSub=isActiveMod?getActiveSubTab(id):'';
+  const caret=items.length?`<button type="button" class="nav-caret" data-menu-toggle="${esc(id)}" aria-expanded="${isOpen?'true':'false'}" aria-label="Toggle ${esc(label)} menu">${isOpen?'▾':'▸'}</button>`:'';
+  const subHtml=items.length?`<div class="subnav${isOpen?'':' hidden'}" data-subnav-for="${esc(id)}">${items.map(s=>`<button type="button" class="subnav-btn${isActiveMod&&activeSub===s.tab?' active':''}" data-sub-module="${esc(id)}" data-sub-tab="${esc(s.tab)}">${esc(s.label)}</button>`).join('')}</div>`:'';
+  return `<div class="nav-item"><button type="button" class="nav${isActiveMod?' active':''}" data-view="${esc(id)}" title="${esc(label)}"><span class="nav-ico">${icon}</span><span class="nav-label">${esc(label)}</span></button>${caret}</div>${subHtml}`;
+}
+
 function shell(html){
-  const crumb=viewTitles[view]||me.modules.find(m=>m.id===view)?.name||view;
-  app.innerHTML=`<div class="shell"><aside class="side"><div class="brand"><div class="logo">rdv.</div><div><b>raan·day·vu</b><br><small>Enterprise System</small></div></div><button class="nav ${view==='home'?'active':''}" data-view="home">⌂ &nbsp; Overview</button>${groups.map(g=>{
-    const ms=me.modules.filter(m=>m.group===g);
-    return ms.length?`<div class="group">${esc(g)}</div>${ms.map(m=>`<button class="nav ${view===m.id?'active':''}" data-view="${esc(m.id)}">${symbols[m.id]||'•'} &nbsp; ${esc(m.name)}</button>`).join('')}`:'';
-  }).join('')}${me.user.roles.includes('superadmin')?`<div class="group">Administration</div><button class="nav ${view==='governance'?'active':''}" data-view="governance">Governance</button><button class="nav ${view==='ops'?'active':''}" data-view="ops">Operations</button><button class="nav ${view==='audit'?'active':''}" data-view="audit">Audit trail</button>`:''}</aside><main class="main"><div class="top"><span class="muted">Enterprise / ${esc(crumb)}</span><div class="row"><span class="pill">${esc(me.mode)} · local</span><b>${esc(me.user.roles.map(r=>names[r]||r).join(' + '))}</b><button id="logout">Sign out</button><button id="revoke-all">Sign out everywhere</button></div></div>${html}<div class="footer">RDV Enterprise · 1.0 Local RC · Local development records only · No live integrations</div></main></div>`;
-  document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>navigate(b.dataset.view));
+  if(getModuleMenu(view).length)uiState.openMenus.add(view);
+  const modObj=me.modules.find(m=>m.id===view);
+  const modLabel=viewTitles[view]||modObj?.name||view;
+  const subObj=getModuleMenu(view).find(s=>s.tab===getActiveSubTab(view));
+  const crumb=subObj?`${modLabel} / ${subObj.label}`:`Enterprise / ${modLabel}`;
+  const sideSub=modObj?modObj.name:'Enterprise System';
+  const roleLabel=me.user.roles.map(r=>names[r]||r).join(' + ');
+  const initials=roleLabel.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'RD';
+  const scopeTxt=me.user.roles.includes('superadmin')?'Restricted workspace':(me.user.branchIds.length===1?me.user.branchIds[0]:`${me.user.branchIds.length} branches`);
+  app.innerHTML=`<div class="shell${uiState.collapsed?' collapsed':''}${uiState.drawerOpen?' drawer-open':''}">
+    <div class="side-backdrop" id="side-backdrop"></div>
+    <aside class="side">
+      <div class="side-head">
+        <div class="brand"><div class="logo">rdv.</div><div class="brand-text"><b>raan·day·vu</b><br><small>${esc(sideSub)}</small></div></div>
+        <button type="button" class="side-toggle" id="sidebar-toggle" title="${uiState.collapsed?'Expand sidebar':'Minimize sidebar'}" aria-label="${uiState.collapsed?'Expand sidebar':'Minimize sidebar'}">${uiState.collapsed?'»':'«'}</button>
+      </div>
+      <div class="side-nav">
+        ${renderNavItem('home','⌂','Overview')}
+        ${groups.map(g=>{
+          const ms=me.modules.filter(m=>m.group===g);
+          return ms.length?`<div class="group">${esc(g)}</div>${ms.map(m=>renderNavItem(m.id,symbols[m.id]||'•',m.name)).join('')}`:'';
+        }).join('')}
+        ${me.user.roles.includes('superadmin')?`<div class="group">Administration</div>${renderNavItem('governance','§','Governance')}${renderNavItem('ops','⚙','Operations')}${renderNavItem('audit','≡','Audit trail')}`:''}
+      </div>
+      <div class="side-user"><div class="avatar">${esc(initials)}</div><div class="side-user-text"><b>${esc(roleLabel)}</b><small>${esc(scopeTxt)}</small></div></div>
+    </aside>
+    <main class="main">
+      <div class="top">
+        <div class="top-left"><button type="button" id="top-sidebar-toggle" title="Toggle sidebar" aria-label="Toggle sidebar">☰</button><span class="muted">${esc(crumb)}</span></div>
+        <div class="row"><span class="pill">${esc(me.mode)} · local</span><span class="role-pill">${esc(roleLabel)}</span><button id="logout">Sign out</button><button id="revoke-all">Sign out everywhere</button></div>
+      </div>
+      ${html}
+      <div class="footer">RDV Enterprise · 1.0 Local RC · Local development records only · No live integrations</div>
+    </main>
+  </div>`;
+  const toggleSidebar=()=>{
+    if(window.innerWidth<=900){
+      uiState.drawerOpen=!uiState.drawerOpen;
+      document.querySelector('.shell')?.classList.toggle('drawer-open',uiState.drawerOpen);
+      return;
+    }
+    saveCollapsed(!uiState.collapsed);
+    const sh=document.querySelector('.shell');
+    if(sh)sh.classList.toggle('collapsed',uiState.collapsed);
+    const btn=document.querySelector('#sidebar-toggle');
+    if(btn){
+      btn.textContent=uiState.collapsed?'»':'«';
+      const lbl=uiState.collapsed?'Expand sidebar':'Minimize sidebar';
+      btn.title=lbl;btn.setAttribute('aria-label',lbl);
+    }
+  };
+  document.querySelector('#sidebar-toggle')?.addEventListener('click',toggleSidebar);
+  document.querySelector('#top-sidebar-toggle')?.addEventListener('click',toggleSidebar);
+  document.querySelector('#side-backdrop')?.addEventListener('click',()=>{
+    uiState.drawerOpen=false;
+    document.querySelector('.shell')?.classList.remove('drawer-open');
+  });
+  document.querySelectorAll('[data-menu-toggle]').forEach(b=>b.onclick=()=>{
+    const id=b.dataset.menuToggle;
+    const sub=document.querySelector(`[data-subnav-for="${id}"]`);
+    if(uiState.openMenus.has(id)){
+      uiState.openMenus.delete(id);
+      b.textContent='▸';
+      b.setAttribute('aria-expanded','false');
+      sub?.classList.add('hidden');
+    }else{
+      uiState.openMenus.add(id);
+      b.textContent='▾';
+      b.setAttribute('aria-expanded','true');
+      sub?.classList.remove('hidden');
+    }
+  });
+  document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
+    uiState.drawerOpen=false;
+    if(getModuleMenu(b.dataset.view).length)uiState.openMenus.add(b.dataset.view);
+    navigate(b.dataset.view);
+  });
+  document.querySelectorAll('[data-sub-module]').forEach(b=>b.onclick=()=>applyModuleSubTab(b.dataset.subModule,b.dataset.subTab));
   document.querySelector('#logout').onclick=async()=>{try{await api('logout',{});}finally{setLanToken('');me=null;login();}};
   document.querySelector('#revoke-all').onclick=async()=>{try{await api('sessions/revoke-all',{});}finally{setLanToken('');me=null;login();}};
 }
@@ -221,43 +503,83 @@ async function navigate(v){
         else if(s.status==='settled')act=badge('Settled','ok');
         return [s.branchName,peso(s.grossCentavos),peso(s.principalCentavos),peso(s.holdingsCentavos),peso(s.totalCentavos),s.collectionMode,s.recipientConfirmed?badge('Confirmed','ok'):badge('Unconfirmed','warn'),s.status,act];
       });
-      shell(`<h1>Brand & Franchising</h1><p class="muted">Branch registry, beneficiary confirmations, maker-checker royalty changes & GL settlements</p>
-      <div class="grid">${metric('Branches',bs.length,'Registered / planned')}${metric('Zero royalty',bs.filter(x=>!x.principalBps&&!x.holdingsBps).length,'Current configuration')}${metric('Pending royalty approvals',reqs.filter(r=>r.status==='pending').length,'Needs 2nd superadmin')}${metric('Settlements ('+month+')',settlements.length,'Due / billed / settled')}</div>
-      <div class="panel"><h2>Royalty & beneficiary matrix</h2>${table(['Branch','Principal','Holdings','Combined','Effective date','Beneficiary'],bs.map(b=>{const ben=benOf(b.id);return [b.name+(b.beneficiaryAssumption?' *':''),pct(b.principalBps),pct(b.holdingsBps),pct(b.principalBps+b.holdingsBps),b.effectiveDate,ben?.recipientConfirmed?`${ben.collectionMode} (Confirmed)`:'Unconfirmed *'];}))}<small>* Assumed beneficiaries must be confirmed before royalty settlement GL billing.</small></div>
-      <div class="split section">
+      const tab=brandState.tab||'overview';
+      const totalGross=statement.rows.reduce((t,r)=>t+r.grossCentavos,0);
+      const totalPrin=statement.rows.reduce((t,r)=>t+r.principalCentavos,0);
+      const totalHold=statement.rows.reduce((t,r)=>t+r.holdingsCentavos,0);
+      const totalRoy=statement.rows.reduce((t,r)=>t+r.totalCentavos,0);
+      const zeroRoyCount=bs.filter(x=>!x.principalBps&&!x.holdingsBps).length;
+      const splitCount=bs.filter(x=>x.principalBps>0&&x.holdingsBps>0).length;
+      const unconfCount=bs.filter(b=>!benOf(b.id)?.recipientConfirmed).length;
+      const pendingReqs=reqs.filter(r=>r.status==='pending').length;
+      const reportingCount=statement.rows.filter(r=>r.grossCentavos>0).length;
+      const maxRateBps=bs.reduce((m,b)=>Math.max(m,b.principalBps+b.holdingsBps),0);
+      const tabBar=`<div class="tabs">
+        <button type="button" class="${tab==='overview'?'active':''}" data-brandtab="overview">Network overview</button>
+        <button type="button" class="${tab==='branches'?'active':''}" data-brandtab="branches">Branch directory (${bs.length})</button>
+        <button type="button" class="${tab==='royalty'?'active':''}" data-brandtab="royalty">Royalty matrix (${pendingReqs})</button>
+        <button type="button" class="${tab==='statements'?'active':''}" data-brandtab="statements">Royalty calculations</button>
+        <button type="button" class="${tab==='settlements'?'active':''}" data-brandtab="settlements">Billing & settlements (${settlements.length})</button>
+        <button type="button" class="${tab==='history'?'active':''}" data-brandtab="history">Rate history (${versions.length})</button>
+      </div>`;
+      const monthPicker=`<label class="field-compact right">Month<input id="brand-month" type="month" value="${esc(month)}"></label>`;
+      let bBody='';
+      if(tab==='overview'){
+        bBody=`<div class="grid">${metric('Gross branch sales ('+month+')',peso(totalGross),`${reportingCount} reporting locations`)}${metric('Calculated royalties',peso(totalRoy),'Entitlement for '+month)}${metric('Registered branches',bs.length,`${bs.length-zeroRoyCount} royalty-bearing · ${zeroRoyCount} exempt`)}${metric('Pending approvals',pendingReqs,'Needs 2nd superadmin')}</div>
+        <div class="split">
+          <div class="panel"><h2>Branch performance · ${esc(month)}</h2><p class="muted">Sample gross sales and effective combined royalty rates.</p>${table(['Branch','Gross sales','Royalty','Rate','Beneficiary'],statement.rows.map(r=>{const b=bs.find(x=>x.id===r.branchId||x.name===r.name);const ben=b?benOf(b.id):null;return [r.name,r.grossCentavos?peso(r.grossCentavos):'—',r.grossCentavos?peso(r.totalCentavos):'—',pct(r.principalBps+r.holdingsBps),ben?.recipientConfirmed?badge('Confirmed','ok'):badge('Unconfirmed','warn')];}),{rawCols:[4]})}</div>
+          <div>
+            <div class="panel mb-14"><h2>Royalty entitlement · ${esc(month)}</h2><p class="muted">Beneficiary allocation across ${reportingCount} reporting locations.</p><div class="kv-list"><div class="kv-row"><span>Principal / Cafe Corp.</span><b>${esc(peso(totalPrin))}</b></div><div class="kv-row"><span>Holdings</span><b>${esc(peso(totalHold))}</b></div><div class="kv-row"><b>Total calculated</b><b>${esc(peso(totalRoy))}</b></div></div></div>
+            <div class="panel"><h2>Action center</h2><p class="muted">Policy and beneficiary verification summary.</p><div class="kv-list"><div class="kv-row"><span>Unconfirmed beneficiaries</span><b>${unconfCount}</b></div><div class="kv-row"><span>Zero-royalty branches</span><b>${zeroRoyCount}</b></div><div class="kv-row"><span>Split royalty policies</span><b>${splitCount}</b></div><div class="kv-row"><span>Pending royalty approvals</span><b>${pendingReqs}</b></div></div></div>
+          </div>
+        </div>`;
+      }else if(tab==='branches'){
+        bBody=`<div class="grid">${metric('Registered locations',bs.length,'All configured branches')}${metric('Royalty-bearing',bs.length-zeroRoyCount,'Active non-zero rates')}${metric('Zero royalty',zeroRoyCount,'Explicit exemptions')}${metric('Split policies',splitCount,'Multiple beneficiaries')}</div>
+        <div class="panel mb-14"><h2>All branches & beneficiary mapping</h2>${table(['Branch','Principal','Holdings','Total','Effective date','Beneficiary'],bs.map(b=>{const ben=benOf(b.id);return [b.name+(b.beneficiaryAssumption?' *':''),pct(b.principalBps),pct(b.holdingsBps),pct(b.principalBps+b.holdingsBps),b.effectiveDate,ben?.recipientConfirmed?badge(`${ben.collectionMode} (Confirmed)`,'ok'):badge('Unconfirmed *','warn')];}),{rawCols:[5]})}<small>* Assumed beneficiaries must be confirmed before royalty settlement GL billing.</small></div>
         <div class="panel"><h2>Confirm branch beneficiary</h2><form id="brand-ben-form">
           <div class="split"><label>Branch<select name="branchId">${bs.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select></label><label>Collection mode<select name="collectionMode"><option value="central-agent">Central Agent (Holdings remits Principal)</option><option value="direct">Direct Separate Entity Billing</option></select></label></div>
-          <div class="split"><label>Principal entity<select name="principalEntityId">${entities.map(e=>`<option value="${esc(e.id)}" ${e.id==='principal'?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label><label>Holdings entity<select name="holdingsEntityId">${entities.map(e=>`<option value="${esc(e.id)}" ${e.id==='holdings'?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label></div>
+          <div class="split"><label>Principal entity<select name="principalEntityId">${entities.map(e=>`<option value="${esc(e.id)}" ${e.id==='principal'?'selected':''}>${esc(e.name)}</option>`).join('')}</label><label>Holdings entity<select name="holdingsEntityId">${entities.map(e=>`<option value="${esc(e.id)}" ${e.id==='holdings'?'selected':''}>${esc(e.name)}</option>`).join('')}</label></div>
           <label>Confirmation reason<textarea name="reason" required minlength="5" maxlength="500" placeholder="Signed franchise agreement beneficiary schedule"></textarea></label>
           <button class="primary" type="submit">Confirm beneficiary</button><p id="brand-ben-msg"></p>
-        </form></div>
-        <div class="panel"><h2>Request maker-checker royalty change</h2><p class="muted">Requires a second superadmin to approve before effective date activation. Earlier settlements remain unchanged.</p><form id="royalty">
+        </form></div>`;
+      }else if(tab==='royalty'){
+        bBody=`<div class="grid">${metric('Royalty-bearing',bs.length-zeroRoyCount,'Non-zero rate')}${metric('Split beneficiaries',splitCount,'Principal + Holdings')}${metric('Maximum rate',pct(maxRateBps),'Highest branch rate')}${metric('Pending queue',pendingReqs,'2nd superadmin required')}</div>
+        <div class="panel mb-14"><h2>Royalty allocation matrix</h2>${table(['Branch','Principal','Holdings','Combined','Policy','Effective date'],bs.map(b=>[b.name,pct(b.principalBps),pct(b.holdingsBps),pct(b.principalBps+b.holdingsBps),(!b.principalBps&&!b.holdingsBps)?'Exempt':(b.principalBps&&b.holdingsBps?'Split':'Principal only'),b.effectiveDate]))}</div>
+        <div class="panel mb-14"><h2>Request maker-checker royalty change</h2><p class="muted">Requires a second superadmin to approve before effective date activation. Earlier settlements remain unchanged.</p><form id="royalty">
           <div class="checklist">${bs.map(b=>`<label><input type="checkbox" name="branches" value="${esc(b.id)}">${esc(b.name)}</label>`).join('')}</div>
           <div class="split"><label>Principal rate (%)<input type="number" name="principal" min="0" max="100" step="0.01" value="2" required></label><label>Holdings rate (%)<input type="number" name="holdings" min="0" max="100" step="0.01" value="1" required></label></div>
           <div class="split"><label>Effective date (Asia/Manila)<input type="date" name="date" min="${today()}" required value="${today()}"></label><label class="checkline"><input type="checkbox" name="includeExempt"> Explicitly include exempt (0/0) branches</label></div>
           <label>Reason<textarea name="reason" required minlength="5" maxlength="500"></textarea></label>
           <button type="submit" class="primary">Submit royalty change request</button><p id="result"></p>
         </form></div>
-      </div>
-      <div class="panel section"><h2>Royalty change approval queue</h2>${table(['Branches','Principal','Holdings','Effective','Exempt OK','Reason','Requested by','Decision'],reqRows,{rawCols:[7],wrapCols:[0,5]})}<p id="br-req-msg"></p></div>
-      <div class="panel section"><div class="row mb-10"><h2>Royalty statements & settlements · ${esc(month)}</h2><label class="field-compact right">Month<input id="brand-month" type="month" value="${esc(month)}"></label></div>
-        <p class="muted">SAMPLE DATA. Whole centavos; central-agent billing separates Holdings revenue (4000) from Principal agent liability (2200).</p>
-        <div class="row mb-10"><button id="gen-settlements" class="primary">Generate Month Settlements</button></div>
-        ${table(['Branch','Gross sales','Principal ₱','Holdings ₱','Total ₱','Mode','Beneficiary','Status','Action'],setRows,{rawCols:[6,8]})}<p id="rset-msg"></p>
-      </div>
-      <div class="panel section"><div class="row mb-10"><h2>Royalty statement · ${esc(statement.month)}</h2><button type="button" class="right" id="print-royalty">Print Statement</button></div>${table(['Branch','Gross sales','Principal','Holdings','Principal ₱','Holdings ₱','Total ₱'],statement.rows.map(r=>[r.name,peso(r.grossCentavos),pct(r.principalBps),pct(r.holdingsBps),peso(r.principalCentavos),peso(r.holdingsCentavos),peso(r.totalCentavos)]))}<small>Totals (₱): ${esc(peso(statement.rows.reduce((t,r)=>t+r.totalCentavos,0)))}.</small></div>
-      <div class="panel section"><h2>Approved version history</h2>${table(['Branch','Principal','Holdings','Effective','Reason'],versions.map(x=>[bs.find(b=>b.id===x.branchId)?.name,pct(x.principalBps),pct(x.holdingsBps),x.effectiveDate,x.reason]))}</div>`);
-      document.querySelector('#brand-month').onchange=e=>{if(e.target.value){brandState.month=e.target.value;navigate('brand');}};
-      document.querySelector('#brand-ben-form').onsubmit=async e=>{
+        <div class="panel"><h2>Royalty change approval queue</h2>${table(['Branches','Principal','Holdings','Effective','Exempt OK','Reason','Requested by','Decision'],reqRows,{rawCols:[7],wrapCols:[0,5]})}<p id="br-req-msg"></p></div>`;
+      }else if(tab==='statements'){
+        bBody=`<div class="grid">${metric('Eligible gross sales',peso(totalGross),'Month '+month)}${metric('Principal entitlement',peso(totalPrin),'Cafe Corp. share')}${metric('Holdings entitlement',peso(totalHold),'RDV Holdings share')}${metric('Total royalty',peso(totalRoy),'Combined allocation')}</div>
+        <div class="panel"><div class="row mb-10"><h2>Royalty calculations & statement · ${esc(statement.month)}</h2>${monthPicker}<button type="button" id="print-royalty">Print Statement</button></div>${table(['Branch','Gross sales','Principal','Holdings','Principal ₱','Holdings ₱','Total ₱'],statement.rows.map(r=>[r.name,peso(r.grossCentavos),pct(r.principalBps),pct(r.holdingsBps),peso(r.principalCentavos),peso(r.holdingsCentavos),peso(r.totalCentavos)]))}<small>Totals (₱): ${esc(peso(totalRoy))}.</small></div>`;
+      }else if(tab==='settlements'){
+        bBody=`<div class="panel"><div class="row mb-10"><h2>Billing & intercompany settlements · ${esc(month)}</h2>${monthPicker}</div>
+          <p class="muted">SAMPLE DATA. Whole centavos; central-agent billing separates Holdings revenue (4000) from Principal agent liability (2200).</p>
+          <div class="row mb-10"><button id="gen-settlements" class="primary">Generate Month Settlements</button></div>
+          ${table(['Branch','Gross sales','Principal ₱','Holdings ₱','Total ₱','Mode','Beneficiary','Status','Action'],setRows,{rawCols:[6,8]})}<p id="rset-msg"></p>
+        </div>`;
+      }else{
+        bBody=`<div class="panel mb-14"><h2>Approved version history</h2>${table(['Branch','Principal','Holdings','Effective','Reason'],versions.map(x=>[bs.find(b=>b.id===x.branchId)?.name,pct(x.principalBps),pct(x.holdingsBps),x.effectiveDate,x.reason]))}</div>
+        <div class="split"><div class="panel"><h3>Validation rules</h3><p class="muted">No overlapping effective periods. Combined rates must remain within contract limits and backdating is blocked.</p></div><div class="panel"><h3>Historical reporting</h3><p class="muted">Effective rates apply to the sales date, preserving closed statements and historical settlement entries.</p></div></div>`;
+      }
+      const actionBtn=tab==='royalty'?'<button type="button" class="primary" data-brandtab="settlements">Billing & settlements</button>':'<button type="button" class="primary" data-brandtab="royalty">View royalty matrix</button>';
+      shell(`<div class="page-head"><div><h1>Brand & Franchising</h1><p class="muted">Multi-entity governance, beneficiary confirmations, maker-checker royalties & GL settlements · ${esc(month)}</p></div><div class="row">${actionBtn}</div></div>${tabBar}${bBody}`);
+      document.querySelectorAll('[data-brandtab]').forEach(b=>b.onclick=()=>{brandState.tab=b.dataset.brandtab;navigate('brand');});
+      document.querySelector('#brand-month')?.addEventListener('change',e=>{if(e.target.value){brandState.month=e.target.value;navigate('brand');}});
+      document.querySelector('#brand-ben-form')?.addEventListener('submit',async e=>{
         e.preventDefault();const f=new FormData(e.target),p=document.querySelector('#brand-ben-msg');
         try{await api(`brand/branches/${encodeURIComponent(f.get('branchId'))}/beneficiary`,{principalEntityId:f.get('principalEntityId'),holdingsEntityId:f.get('holdingsEntityId'),collectionMode:f.get('collectionMode'),recipientConfirmed:true,reason:f.get('reason')});await navigate('brand');}
         catch(err){p.className='error';p.textContent=err.message;}
-      };
-      document.querySelector('#royalty').onsubmit=async e=>{
+      });
+      document.querySelector('#royalty')?.addEventListener('submit',async e=>{
         e.preventDefault();const f=new FormData(e.target),p=document.querySelector('#result');
         try{await api('brand/royalty-requests',{branchIds:f.getAll('branches'),principalBps:Math.round(Number(f.get('principal'))*100),holdingsBps:Math.round(Number(f.get('holdings'))*100),effectiveDate:f.get('date'),includeExempt:!!f.get('includeExempt'),previewMonth:month,reason:f.get('reason')});await navigate('brand');}
         catch(err){p.className='error';p.textContent=err.message;}
-      };
+      });
       document.querySelectorAll('[data-br-app]').forEach(b=>b.onclick=async()=>{
         try{await api(`brand/royalty-requests/${encodeURIComponent(b.dataset.brApp)}/approve`,{});await navigate('brand');}
         catch(err){const p=document.querySelector('#br-req-msg');p.className='error';p.textContent=err.message;}
@@ -267,10 +589,10 @@ async function navigate(v){
         try{await api(`brand/royalty-requests/${encodeURIComponent(b.dataset.brRej)}/reject`,{reason});await navigate('brand');}
         catch(err){const p=document.querySelector('#br-req-msg');p.className='error';p.textContent=err.message;}
       });
-      document.querySelector('#gen-settlements').onclick=async()=>{
+      document.querySelector('#gen-settlements')?.addEventListener('click',async()=>{
         try{await api('brand/settlements/generate',{month});await navigate('brand');}
         catch(err){const p=document.querySelector('#rset-msg');p.className='error';p.textContent=err.message;}
-      };
+      });
       document.querySelectorAll('[data-rset-bill]').forEach(b=>b.onclick=async()=>{
         try{await api(`brand/settlements/${encodeURIComponent(b.dataset.rsetBill)}/bill`,{});await navigate('brand');}
         catch(err){const p=document.querySelector('#rset-msg');p.className='error';p.textContent=err.message;}
@@ -375,16 +697,16 @@ async function catalogView(){
   ]);
   const policyOf=id=>policies.sourcingPolicies?.find(p=>p.itemId===id)?.policy||'—';
   const countRows=counts.map(c=>[branchName(c.branchId),itemName(c.itemId),String(c.countedQty),c.submittedBy,manilaTime(c.submittedAt),c.status==='posted'?`Posted (var ${c.varianceQty})`:'Submitted',c.status==='submitted'?`<button class="primary" data-post-count="${esc(c.id)}">Post adjustment</button>`:'—']);
-  const centralPanels=central?`
+  const centralPanels=central?`<div id="cat-central">
     <div class="panel section"><h2>Submitted stock counts</h2><p class="muted">Branch counts are evidence only until central review posts the ledger adjustment.</p>${table(['Branch','Item','Counted','Submitted by','Time','Status','Action'],countRows,{rawCols:[6]})}<p id="count-post-result"></p></div>
     <div class="panel section"><h2>Drafts</h2><div class="tablewrap"><table><thead><tr><th>Draft</th><th>Action</th></tr></thead><tbody>${draftRows||'<tr><td colspan="2">No drafts.</td></tr>'}</tbody></table></div><p class="muted">Publishing needs a second superadmin in Governance.</p></div>
     <div class="split section">
       <div class="panel"><h2>New price draft</h2><form id="price-draft"><label>Finished item<select name="item">${itemOpts(finished)}</select></label><label>Price (₱)<input name="pesos" type="number" min="0.01" step="0.01" required></label><label>Effective date (Asia/Manila)<input name="date" type="date" min="${today()}" required value="${today()}"></label><label>Reason<textarea name="reason" required minlength="5" maxlength="500"></textarea></label><button class="primary" type="submit">Save price draft</button><p id="price-result"></p></form></div>
       <div class="panel"><h2>New recipe draft</h2><form id="recipe-draft"><label>Finished item<select name="item">${itemOpts(finished)}</select></label><label>Components (item-id:qty, comma separated)<input name="components" required placeholder="espresso-beans:20, paper-cup-12oz:1, lid:1"></label><label>Effective date (Asia/Manila)<input name="date" min="${today()}" type="date" required value="${today()}"></label><label>Reason<textarea name="reason" required minlength="5" maxlength="500"></textarea></label><button class="primary" type="submit">Save recipe draft</button><p id="recipe-result"></p></form></div>
     </div>
-    <div class="panel section"><h2>Rename item</h2><p class="muted">Changes need a second superadmin approval in Governance.</p><form id="rename-item"><label>Item<select name="item">${itemOpts(cat.items)}</select></label><label>New name<input name="name" required minlength="2" maxlength="80"></label><label>Reason<textarea name="reason" required minlength="5" maxlength="500"></textarea></label><button type="submit">Request rename</button><p id="rename-result"></p></form></div>`:'';
-  const branchPanels=sells?`<div class="split section"><div class="panel"><h2>Record sample sale</h2><p class="muted">Stand-in for POS. Labeled sample data; no payments or receipts.</p><form id="sale-form"><label>Branch<select name="branch">${branchOpts}</select></label><label>Item<select name="item">${itemOpts(finished)}</select></label><label>Quantity<input type="number" name="qty" min="1" max="100" step="1" value="1" required></label><button class="primary" type="submit">Post sale</button><p id="sale-result"></p></form></div><div class="panel"><h2>Submit stock count</h2><p class="muted">Evidence only. Central staff post the adjustment.</p><form id="count-form"><label>Branch<select name="branch">${branchOpts}</select></label><label>Item<select name="item">${itemOpts(stockItems)}</select></label><label>Counted quantity<input name="counted" min="0" max="1000000" step="1" type="number" required></label><button type="submit">Submit count</button><p id="count-result"></p></form></div></div>
-  <div class="panel section"><h2>Submit waste report</h2><p class="muted">Evidence only. Commissary reviews and posts approved deductions.</p><form id="waste-form"><div class="split"><label>Branch<select name="branch">${branchOpts}</select></label><label>Stock item<select name="item">${itemOpts(stockItems)}</select></label></div><div class="split"><label>Quantity (${stockItems.map(i=>`${i.id}: ${i.unit}`).join(', ')})<input name="qty" type="number" min="1" max="100000" step="1" required></label><label>Category<select name="category"><option value="spoilage">Spoilage</option><option value="prep-waste">Prep waste</option><option value="damaged">Damaged</option><option value="expired">Expired</option></select></label></div><label>Reason<textarea name="reason" required minlength="5" maxlength="500"></textarea></label><button type="submit">Submit waste evidence</button><p id="waste-result"></p></form><div id="branch-waste" class="section"></div></div>`:'';
+    <div class="panel section"><h2>Rename item</h2><p class="muted">Changes need a second superadmin approval in Governance.</p><form id="rename-item"><label>Item<select name="item">${itemOpts(cat.items)}</select></label><label>New name<input name="name" required minlength="2" maxlength="80"></label><label>Reason<textarea name="reason" required minlength="5" maxlength="500"></textarea></label><button type="submit">Request rename</button><p id="rename-result"></p></form></div></div>`:'';
+  const branchPanels=sells?`<div id="cat-branch"><div class="split section"><div class="panel"><h2>Record sample sale</h2><p class="muted">Stand-in for POS. Labeled sample data; no payments or receipts.</p><form id="sale-form"><label>Branch<select name="branch">${branchOpts}</select></label><label>Item<select name="item">${itemOpts(finished)}</select></label><label>Quantity<input type="number" name="qty" min="1" max="100" step="1" value="1" required></label><button class="primary" type="submit">Post sale</button><p id="sale-result"></p></form></div><div class="panel"><h2>Submit stock count</h2><p class="muted">Evidence only. Central staff post the adjustment.</p><form id="count-form"><label>Branch<select name="branch">${branchOpts}</select></label><label>Item<select name="item">${itemOpts(stockItems)}</select></label><label>Counted quantity<input name="counted" min="0" max="1000000" step="1" type="number" required></label><button type="submit">Submit count</button><p id="count-result"></p></form></div></div>
+  <div class="panel section"><h2>Submit waste report</h2><p class="muted">Evidence only. Commissary reviews and posts approved deductions.</p><form id="waste-form"><div class="split"><label>Branch<select name="branch">${branchOpts}</select></label><label>Stock item<select name="item">${itemOpts(stockItems)}</select></label></div><div class="split"><label>Quantity (${stockItems.map(i=>`${i.id}: ${i.unit}`).join(', ')})<input name="qty" type="number" min="1" max="100000" step="1" required></label><label>Category<select name="category"><option value="spoilage">Spoilage</option><option value="prep-waste">Prep waste</option><option value="damaged">Damaged</option><option value="expired">Expired</option></select></label></div><label>Reason<textarea name="reason" required minlength="5" maxlength="500"></textarea></label><button type="submit">Submit waste evidence</button><p id="waste-result"></p></form><div id="branch-waste" class="section"></div></div></div>`:'';
   const supplierOpts=(policies.suppliers||[]).map(s=>`<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.type)})</option>`).join('');
   const localProcPanels=isManager?`<div class="panel section"><h2>Local purchase requests & receipts</h2><p class="muted">Approved-local SKUs (e.g. Fresh lettuce) use approved suppliers within spending caps. Commissary-exclusive SKUs require formal exception justification and central approval.</p>
   <form id="pr-form"><div class="split"><label>Branch<select name="branch">${branchOpts}</select></label><label>Stock item<select name="item">${stockItems.map(i=>`<option value="${esc(i.id)}">${esc(i.name)} (${esc(policyOf(i.id))})</option>`).join('')}</select></label></div><div class="split"><label>Supplier<select name="supplier">${supplierOpts}</select></label><label>Quantity<input name="qty" type="number" min="1" max="100000" step="1" required></label></div><div class="split"><label>Estimated cost (₱)<input name="pesos" type="number" min="0.01" step="0.01" required></label><label>Exception justification (required for exclusive / over-cap)<input name="exceptionJustification" maxlength="300" placeholder="Optional unless exclusive SKU or over cap"></label></div><label>Reason<textarea name="reason" required minlength="5" maxlength="500"></textarea></label><button class="primary" type="submit">Submit purchase request</button><p id="pr-result"></p></form>
@@ -393,10 +715,10 @@ async function catalogView(){
   <div class="panel section"><h2>Supply compliance cases</h2><p class="muted">Investigative signals only — never automatic accusation. Branch managers may submit explanations.</p><div id="branch-cases"></div><p id="case-note-result"></p></div>`:'';
 
   shell(`<h1>Catalog & Stock</h1><p class="muted">SAMPLE DATA. Branches see published recipes, prices and sourcing policies (read-only).</p>
-  <div class="panel"><h2>Items</h2>${table(['Item','Type','Unit','Sourcing policy','Current price','Current recipe'],cat.items.map(i=>[i.name,i.type,i.unit,i.type==='finished'?'—':policyOf(i.id),i.type==='finished'?priceOf(i.id):'—',i.type==='finished'?recipeOf(i.id):'—']))}</div>
-  <div class="panel section"><h2>Stock balances</h2><label>Branch<select id="balance-branch">${branchOpts}</select></label><div id="balances"></div></div>
+  <div id="cat-items" class="panel"><h2>Items</h2>${table(['Item','Type','Unit','Sourcing policy','Current price','Current recipe'],cat.items.map(i=>[i.name,i.type,i.unit,i.type==='finished'?'—':policyOf(i.id),i.type==='finished'?priceOf(i.id):'—',i.type==='finished'?recipeOf(i.id):'—']))}</div>
+  <div id="cat-balances" class="panel section"><h2>Stock balances</h2><label>Branch<select id="balance-branch">${branchOpts}</select></label><div id="balances"></div></div>
   <div class="panel section"><h2>Reconciliation</h2><div class="split"><label>Branch<select id="rec-branch">${branchOpts}</select></label><label>Item<select id="rec-item">${itemOpts(stockItems)}</select></label></div><div id="rec"></div></div>
-  ${canExceptions?'<div class="panel section"><h2>Operational & POS exceptions</h2><p class="muted">Short-stock, offline price variance, and closed-day offline receipts are flagged for review and central resolution.</p><div id="exceptions"></div><p id="exc-msg"></p></div>':''}
+  ${canExceptions?'<div id="cat-exceptions" class="panel section"><h2>Operational & POS exceptions</h2><p class="muted">Short-stock, offline price variance, and closed-day offline receipts are flagged for review and central resolution.</p><div id="exceptions"></div><p id="exc-msg"></p></div>':''}
   ${branchPanels}${localProcPanels}${branchSupplyPanels}${centralPanels}`);
 
   const loadBalances=async()=>{

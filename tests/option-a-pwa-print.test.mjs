@@ -64,9 +64,10 @@ test('OA2: Print CSS (@media print, thermal 58/80mm, doc) & preview hooks keep z
  assert.ok(css.includes('.w-58')&&css.includes('.w-80'));
  assert.ok(css.includes('.print-doc'));
 
- for(const hook of ['openPrintPreview','print-receipt','data-print-sale','print-zread','data-print-slip','print-royalty','print-inv-report',"navigator.serviceWorker.register('/sw.js')"]){
+ for(const hook of ['openPrintPreview','print-receipt','data-print-sale','print-zread','data-print-slip','print-royalty','print-inv-report','sidebar-toggle','data-menu-toggle','data-sub-module',"navigator.serviceWorker.register('/sw.js')"]){
   assert.ok(appJs.includes(hook),`Missing hook ${hook} in public/app.js`);
  }
+ assert.ok(css.includes('.shell.collapsed')&&css.includes('.subnav'),'Missing collapsible sidebar or dropdown subnav CSS');
  assert.equal(/\sstyle\s*=/i.test(appJs),false,'Inline HTML style= must be absent from public/app.js');
  assert.equal(/\sstyle\s*=/i.test(indexHtml),false,'Inline HTML style= must be absent from public/index.html');
 });
